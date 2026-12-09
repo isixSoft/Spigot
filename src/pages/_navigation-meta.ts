@@ -28,4 +28,9 @@ export const navigationItems = {
     label: 'layout.components.navigation.tabs.denoPush',
     path: '/deno-push',
   },
+  // Spigot 新增,排在 Deno Push 之后(同样靠 resolveMenuOrder 补在老用户排序的末尾)。
+  freePool: {
+    label: 'layout.components.navigation.tabs.freePool',
+    path: '/free-pool',
+  },
 } as const
