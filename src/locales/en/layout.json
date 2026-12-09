@@ -52,7 +52,7 @@
     },
     "denoPushPools": {
       "title": "Subscription pools",
-      "hint": "Read-only: lists the pools on the server and remembers the one you pick. Pushing still uses \"Push selected\" as before and never changes any pool.",
+      "hint": "Pools on the server. Click a row to select and remember it; \"Publish to pool\" below publishes to the selected pool. \"Push selected\" still uses /push and does not change any pool.",
       "refresh": "Refresh pools",
       "loading": "Loading pools…",
       "empty": "There are no pools on the server yet.",
@@ -81,6 +81,33 @@
         "network": "Cannot reach the server: {{detail}}"
       },
       "failedNote": "Failing to load pools does not affect scanning and pushing below."
+    },
+    "denoPushPublish": {
+      "title": "Publish to pool",
+      "target": "Target: {{name}} ({{id}}), {{existing}} existing",
+      "noPool": "The pool list has not loaded, so publishing is unavailable.",
+      "mode": "Mode",
+      "modes": {
+        "replace": "Replace",
+        "append": "Append"
+      },
+      "publish": "Publish selected {{count}}",
+      "hint": "Publishes the nodes checked in the table below to the pool selected above. Replace swaps out all existing nodes in the pool for this batch (you will be asked to confirm); Append only adds. The server filters by the pool rules and removes duplicates.",
+      "confirmReplace": "Replace the {{existing}} existing nodes in pool \"{{name}}\" ({{id}}) with the {{count}} selected nodes?\nSubscription links for this pool will change.",
+      "result": "Published to {{id}} ({{mode}}): received {{received}}, written {{published}}, skipped {{skipped}}, duplicates {{deduped}}, filtered {{filtered}}.",
+      "errors": {
+        "not_configured": "Push URL and key are not set yet.",
+        "invalid_pool": "No pool is selected.",
+        "insecure": "The push URL must be https:// (http://localhost is allowed for local testing). Nothing was sent. Change it in Settings.",
+        "bad_request": "The server rejected the request (400): {{detail}}",
+        "unauthorized": "Wrong key (401). Check the push key in Settings.",
+        "pool_not_found": "Pool \"{{id}}\" does not exist on the server (404). Refresh the pool list and pick again.",
+        "outdated": "The server is out of date and does not support publishing to pools yet. Deploy the new subscription service first.",
+        "no_database": "The server has no database configured (503), so publishing is unavailable.",
+        "bad_response": "The server returned something unexpected (not JSON).",
+        "http": "Publish failed: {{detail}}",
+        "network": "Cannot reach the server: {{detail}}"
+      }
     }
   },
   "feedback": {

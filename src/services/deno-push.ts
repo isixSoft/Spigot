@@ -1372,6 +1372,168 @@ export async function savePoolId(poolId: string): Promise<void> {
   await saveSettings({ ...cur, poolId })
 }
 
+// ---------------------------------------------------------------- 发布到池(P-010)
+//
+// 对应 nodes-sub routes/pools.ts 的 `POST /pools/{poolId}/publish`;客户端约定见
+// docs/AGENT-SPEC.md P-010。鉴权同 /push,走 authedFetch(B-2)。
+// 原来的 /push(pushRows)不动,两条路互不影响。
+
+export type PublishMode = 'replace' | 'append'
+
+/** 服务端 PoolNodeInput 里客户端会填的字段。 */
+export interface PublishNode {
+  uri: string
+  name: string
+  protocol: string
+}
+
+/** 服务端返回的发布结果。计数字段不是数字时按 0。 */
+export interface PublishResult {
+  poolId: string
+  mode: PublishMode
+  received: number
+  published: number
+  skipped: number
+  deduped: number
+  filtered: number
+  updatedAt: string
+}
+
+/** 各 code 的条件见 docs/AGENT-SPEC.md P-010。message 只给日志看。 */
+export type PublishErrorCode =
+  | 'not_configured'
+  | 'invalid_pool'
+  | 'insecure'
+  | 'bad_request'
+  | 'unauthorized'
+  | 'pool_not_found'
+  | 'outdated'
+  | 'no_database'
+  | 'bad_response'
+  | 'http'
+  | 'network'
+
+export class PublishError extends Error {
+  readonly code: PublishErrorCode
+  readonly status?: number
+  /** 服务端 JSON 里的 error 字段(有的话),界面会附在提示后面 */
+  readonly detail: string
+  constructor(code: PublishErrorCode, message: string, status?: number, detail = '') {
+    super(message)
+    this.name = 'PublishError'
+    this.code = code
+    this.status = status
+    this.detail = detail
+  }
+}
+
+/** 从 pushUrl 推出发布地址,poolId 编码进路径。pushUrl 不合法或 poolId 为空返回 null。 */
+export function publishUrlOf(pushUrl: string, poolId: string): string | null {
+  if (!poolId) return null
+  try {
+    return new URL(`/pools/${encodeURIComponent(poolId)}/publish`, pushUrl).toString()
+  } catch {
+    return null
+  }
+}
+
+/** 节点表的行 → 发布用的节点。转不出分享链接的行去掉。 */
+export function toPublishNodes(rows: NodeRow[]): PublishNode[] {
+  return rows.filter(pushable).map((r) => ({ uri: r.uri, name: r.name, protocol: r.proto }))
+}
+
+function countOf(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+}
+
+/** 解析服务端返回体。不是对象时抛 bad_response。 */
+export function parsePublishResult(data: unknown, fallback: { poolId: string; mode: PublishMode }): PublishResult {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new PublishError('bad_response', '返回的不是 JSON 对象', 200)
+  }
+  const d = data as Record<string, unknown>
+  return {
+    poolId: typeof d.poolId === 'string' ? d.poolId : fallback.poolId,
+    mode: d.mode === 'append' || d.mode === 'replace' ? d.mode : fallback.mode,
+    received: countOf(d.received),
+    published: countOf(d.published),
+    skipped: countOf(d.skipped),
+    deduped: countOf(d.deduped),
+    filtered: countOf(d.filtered),
+    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : '',
+  }
+}
+
+/** 本批的 batchTag:服务端只截 200 字,这里固定格式便于在后台按批次查。 */
+export function makeBatchTag(now: Date = new Date()): string {
+  return `spigot-${now.toISOString()}`
+}
+
+/**
+ * 把一批节点发布到指定池。replace 会整池替换,二次确认由界面负责。
+ * 失败抛 PublishError;地址不过关(B-2)、没配置、poolId 为空时**不发请求**。
+ */
+export async function publishToPool(
+  settings: DenoPushSettings,
+  poolId: string,
+  nodes: PublishNode[],
+  mode: PublishMode = 'replace',
+  batchTag: string = makeBatchTag(),
+): Promise<PublishResult> {
+  if (!settings.pushUrl || !settings.pushKey) {
+    throw new PublishError('not_configured', '还没配好推送地址和密钥')
+  }
+  if (!poolId) throw new PublishError('invalid_pool', '没有选中池')
+  const url = publishUrlOf(settings.pushUrl, poolId)
+  if (!url) throw new PublishError('insecure', '推送地址不是合法的网址')
+
+  let r: Response
+  try {
+    r = await authedFetch(url, settings.pushKey, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode, batchTag, nodes }),
+      connectTimeout: 30000,
+    })
+  } catch (e) {
+    if (e instanceof InsecureEndpointError) throw new PublishError('insecure', e.message)
+    throw new PublishError('network', String(e))
+  }
+
+  const status = r.status
+  const body = await r.text().catch(() => '')
+  const ct = r.headers.get('content-type') ?? ''
+  const html = looksHtml(ct, body)
+  let data: unknown
+  let parsed = false
+  if (!html) {
+    try {
+      data = JSON.parse(body)
+      parsed = true
+    } catch {
+      parsed = false
+    }
+  }
+  const serverError =
+    parsed && data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+      ? (data as { error: string }).error
+      : ''
+  const fail = (code: PublishErrorCode) =>
+    new PublishError(code, `HTTP ${status}: ${body.slice(0, 120)}`, status, serverError)
+
+  if (status === 401) throw fail('unauthorized')
+  if (status === 503) throw fail('no_database')
+  if (html || status === 405) throw fail('outdated')
+  if (status === 404) {
+    // 旧服务端没有 publish 路由时,handlePools 落到最后的 {"error":"Not Found"}
+    throw fail(parsed && serverError && serverError !== 'Not Found' ? 'pool_not_found' : 'outdated')
+  }
+  if (status === 400) throw fail('bad_request')
+  if (!r.ok) throw fail('http')
+  if (!parsed) throw new PublishError('bad_response', `不是 JSON: ${body.slice(0, 120)}`, status)
+  return parsePublishResult(data, { poolId, mode })
+}
+
 // ---------------------------------------------------------------- 访问码换配置(P-009c)
 //
 // 契约:nodes-sub docs/CONFIG_AUTH_CODE.md、routes/config.ts;客户端约定见 docs/AGENT-SPEC.md P-009c。
