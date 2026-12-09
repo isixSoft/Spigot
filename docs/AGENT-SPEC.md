@@ -194,3 +194,37 @@ Issue #27。只改客户端,不改请求内容和服务端。
   `fetchPools` 抛 `PoolsError('insecure')`,池卡片显示中英文提示。
 - 设置页保存推送地址时同样校验:非空且不通过时显示提示,推送地址**不写入**设置文件(保留上一次保存的地址),
   其它字段照常保存。逻辑在 `pushUrlForSave(input, lastSaved)`。
+
+---
+
+## P-009c — 访问码换配置(`/config` 客户端)
+
+Issue #28。服务端契约以 nodes-sub `docs/CONFIG_AUTH_CODE.md` 和 `routes/config.ts` 为准;本节只记客户端约定。
+
+- 入口:设置页「Deno Push」一节的「用访问码获取配置」。输入**服务地址**和 **8 位访问码**。
+  服务地址默认取当前推送地址的 origin;请求发到服务地址同源的 `/config`(`configUrlOf`,与 `/pools` 的做法一样)。
+- 请求:`POST <服务地址>/config`,`content-type: application/json`,body 只有 `{"code":"<访问码>"}`。
+  **不带** `Authorization` / PUSH_KEY。
+- 访问码本地先校验(`normalizeAccessCode` / `checkAccessCode`):去掉所有空白、转大写后,
+  必须匹配 `^[A-HJ-NP-Z2-9]{8}$`(8 位,字符集 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`,没有 I、O、0、1)。
+  不合格不发请求。发出去的是规范化后的码。
+- 因为成功响应里有 `pushKey`,服务地址同样必须通过 B-2 的 `checkSecureEndpoint`(https,本机 http 例外),
+  不通过不发请求。返回的 `pushUrl` 也必须通过,否则不保存。
+- 成功(200):返回体必须有非空字符串 `pushUrl`、`pushKey`;`maxNodes` / `maxDelay` / `minKeep`
+  按数字解析,不是正数时保留本地原值;`geoipStrict` 只接受布尔值,否则保留原值。
+  然后**重新读一遍设置文件**再合并这 6 个字段写回(`poolId` 等其它字段不动),与现有设置存储方式一致。
+- 失败(`ConfigCodeError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `invalid_code` | 本地校验没过(不发请求) |
+  | `invalid_url` | 服务地址不是合法网址(不发请求) |
+  | `insecure` | 服务地址不是 https(本机 http 除外)(不发请求) |
+  | `unauthorized` | 401,码无效或已过期(按季度轮换) |
+  | `rate_limited` | 429,太频繁(服务端每 IP 每分钟 20 次) |
+  | `unavailable` | 503,服务端没配好 |
+  | `outdated` | 返回 HTML、404 或 405:服务端没有 `/config`,或地址填错 |
+  | `bad_response` | 200 但不是 JSON、缺字段,或返回的推送地址不是 https |
+  | `http` | 其它 HTTP 错误(含 400) |
+  | `network` | 连不上 |
+- **访问码不落盘**:不写设置文件、不进任何本地存储;错误对象的 message、日志和界面提示里不出现访问码和 pushKey
+  (错误 message 只带状态码,不带返回体)。成功后输入框清空。
