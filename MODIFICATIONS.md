@@ -284,6 +284,142 @@ pnpm i && pnpm typecheck && pnpm test && pnpm lint
 如果 `proxy-head.tsx` 那 5 行打不上（上游重构了那个组件），去新版里找到测延迟按钮
 （`NetworkCheckRounded` 那个 `IconButton`），在它后面插一行 `<DenoPushButton />` 即可。
 
+> 上面这段是 2026-08 写的,那时只改了几个文件。2026-10 起 workspace 里的 crate 全部改了名,
+> `proxy-head.tsx` 也早已回到上游原样(推送按钮挪成了独立页面)。现在同步上游照下一节做。
+
+## 同步上游(crate 改名之后)
+
+2026-10-27 起(`cf44079`,PR 15 `c5a5865` 补完,PR 33 删掉旧目录),本仓库 `crates/` 下的
+7 个 workspace crate 和 `src-tauri` 的包名都从 `clash-verge*` 改成了 `spigot*`。
+上游 Clash Verge Rev 里它们还是原名,所以**合并上游时不能整目录覆盖**:上游的
+`crates/clash-verge-*` 要搬进对应的 `crates/spigot-*`,Rust 代码里的模块路径也要跟着换。
+
+### 目录 / crate 名对应
+
+| 上游(Clash Verge Rev) | 本仓库(Spigot) | Rust 里的模块名(上游 → 本仓库) |
+|---|---|---|
+| `crates/clash-verge-draft` | `crates/spigot-draft` | `clash_verge_draft` → `spigot_draft` |
+| `crates/clash-verge-i18n` | `crates/spigot-i18n` | `clash_verge_i18n` → `spigot_i18n` |
+| `crates/clash-verge-limiter` | `crates/spigot-limiter` | `clash_verge_limiter` → `spigot_limiter` |
+| `crates/clash-verge-logging` | `crates/spigot-logging` | `clash_verge_logging` → `spigot_logging` |
+| `crates/clash-verge-media-unlock` | `crates/spigot-media-unlock` | `clash_verge_media_unlock` → `spigot_media_unlock` |
+| `crates/clash-verge-signal` | `crates/spigot-signal` | `clash_verge_signal` → `spigot_signal` |
+| `crates/tauri-plugin-clash-verge-sysinfo` | `crates/tauri-plugin-spigot-sysinfo` | `tauri_plugin_clash_verge_sysinfo` → `tauri_plugin_spigot_sysinfo` |
+| `src-tauri`,包名 `clash-verge` | `src-tauri`,包名 `spigot`(`default-run` 同) | lib 名 `app_lib` 没变 |
+
+另外几处跟着改过名的地方,合并时别被上游改回去:
+
+| 文件 | 本仓库的值 |
+|---|---|
+| 根目录 `Cargo.toml` | `[workspace] members` 和 `[workspace.dependencies]` 全是 `spigot-*` 路径 |
+| `src-tauri/Cargo.toml` | `[package] name = "spigot"`,`[dependencies]` 里 7 个 `spigot-*` / `tauri-plugin-spigot-sysinfo` |
+| `crates/spigot-signal/Cargo.toml`、`crates/spigot-media-unlock/Cargo.toml` | 依赖 `spigot-logging`(上游是 `clash-verge-logging`) |
+| `crates/tauri-plugin-spigot-sysinfo/src/lib.rs` | 插件名 `Builder::<R>::new("spigot_sysinfo")`(上游 `"clash_verge_sysinfo"`) |
+| `Makefile.toml` | i18n 两处路径 `crates/spigot-i18n/locales` |
+| `scripts/cleanup-unused-i18n.mjs` | `../crates/spigot-i18n/locales` |
+| `docs/CONTRIBUTING_i18n.md` | 后端文案路径 `crates/spigot-i18n/locales/<lang>.yml` |
+
+### 保持原名的外部依赖
+
+下面这些**不是**本仓库的 crate,是从上游组织的 git 仓库拉的,名字不能改,改了就找不到包。
+以 `src-tauri/Cargo.toml` 为准:
+
+| 依赖 | Rust 里的名字 | 说明 |
+|---|---|---|
+| `clash_verge_logger` | `clash_verge_logger` | git 依赖;`verge-dev` feature 里的 `clash_verge_logger/color` 也保持原名 |
+| `clash_verge_service_ipc` | `clash_verge_service_ipc` | git 依赖,带 tag;`clash_verge_service_ipc/development-channel` 同上 |
+| `tauri-plugin-mihomo` | `tauri_plugin_mihomo` | git 依赖,名字里本来就没有 clash-verge |
+| `sysproxy` | `sysproxy` | 同上 |
+
+同理,**字符串里的 `clash-verge` 不要批量替换**:系统服务的可执行文件名
+(`clash-verge-service*`,在 `src-tauri/src/core/service.rs`、`scripts/prebuild.mjs`、
+`scripts/dev-service.mjs`)、内核运行时配置文件名(`constants.rs` 的 `clash-verge.yaml`)、
+`src-tauri/packages/linux/clash-verge.desktop`(`tauri.linux.conf.json` 还在用它)
+这些都是跟着上游原样走的,替换的范围只限上面那张表里的 crate 名和模块名。
+
+### 步骤
+
+```bash
+# 1. 把上游新版本拉到临时目录(地址见本文件开头「来源」)
+git clone --depth 1 --branch <新版本tag> \
+  https://github.com/clash-verge-rev/clash-verge-rev /tmp/cvr-new
+
+# 2. 在本仓库开分支(按 AGENTS.md,先有 Issue)
+git switch -c <owner|claude|opencode>/<issue号>-sync-upstream origin/main
+
+# 3. 先在临时目录里把上游的 crate 目录改成本仓库的名字,再复制进来
+cd /tmp/cvr-new/crates
+for n in draft i18n limiter logging media-unlock signal; do
+  mv "clash-verge-$n" "spigot-$n"
+done
+mv tauri-plugin-clash-verge-sysinfo tauri-plugin-spigot-sysinfo
+
+# 4. 在临时目录里替换 crate 名和模块名(只换这 7 个,外部依赖不动)
+cd /tmp/cvr-new
+grep -rlE 'clash[-_]verge[-_](draft|i18n|limiter|logging|media[-_]unlock|signal)|tauri[-_]plugin[-_]clash[-_]verge[-_]sysinfo' \
+  --include='*.rs' --include='*.toml' --include='*.mjs' --include='*.md' . \
+  | xargs sed -i -E \
+    -e 's/clash-verge-(draft|i18n|limiter|logging|media-unlock|signal)/spigot-\1/g' \
+    -e 's/clash_verge_(draft|i18n|limiter|logging|media_unlock|signal)/spigot_\1/g' \
+    -e 's/tauri-plugin-clash-verge-sysinfo/tauri-plugin-spigot-sysinfo/g' \
+    -e 's/tauri_plugin_clash_verge_sysinfo/tauri_plugin_spigot_sysinfo/g'
+sed -i 's/Builder::<R>::new("clash_verge_sysinfo")/Builder::<R>::new("spigot_sysinfo")/' \
+  crates/tauri-plugin-spigot-sysinfo/src/lib.rs
+
+# 5. 确认外部依赖没被误伤(应该还能搜到 clash_verge_logger / clash_verge_service_ipc)
+grep -n 'clash_verge_logger\|clash_verge_service_ipc' src-tauri/Cargo.toml
+# 确认 7 个 crate 的旧名一个不剩(应该没有输出)
+grep -rnE 'clash[-_]verge[-_](draft|i18n|limiter|logging|media[-_]unlock|signal|sysinfo)' \
+  --include='*.rs' --include='*.toml' .
+
+# 6. 再按上一节的思路合进本仓库:覆盖时排除 .git / node_modules / target,
+#    然后用 git diff 逐个看冲突,本仓库自己的改动(见本文件各节的文件表)要保留:
+#    - src-tauri/Cargo.toml 的 [package] name = "spigot" 和 repository、版本号
+#    - tauri*.conf.json 的 productName / identifier / updater 端点
+#    - 新增文件:src/services/deno-push.ts、src/pages/deno-push.tsx、src/components/deno-push/、
+#      src/services/free-pool.ts、src/pages/free-pool.tsx、src/components/free-pool/、tests/、docs/
+#    - 导航(_navigation-meta.ts / _navigation.tsx)末尾追加的 denoPush、freePool 两项
+#    - capabilities/migrated.json 里补的 fs 权限
+#    - .github/ 整个目录是本仓库自己的,不要用上游的覆盖
+#    上游如果新增了 crates/clash-verge-<新名字>,同样改成 spigot-<新名字>,
+#    并加进根 Cargo.toml 的 members 和 [workspace.dependencies]。
+
+# 7. 更新锁文件(包名变了,Cargo.lock 里的条目也要跟着变)
+cargo update --workspace
+```
+
+### 合并之后要跑的检查
+
+照 AGENTS.md 第 0 节的本地检查跑一遍,Rust 那两条需要先按
+`.github/workflows/pr-check.yml` 的 `rust` 任务建好 `src-tauri/sidecar` 下的占位文件:
+
+```bash
+pnpm i
+pnpm typecheck
+pnpm lint
+pnpm check:caps      # 上游覆盖 capabilities/migrated.json 时,这一步会红
+pnpm test
+cargo fmt --all -- --check   # 模块改名后 use 语句的排序会变,不过就跑 cargo fmt --all
+cargo check --workspace      # 漏改的模块名会在这里报 unresolved import / E0583
+```
+
+再补两条只靠搜索能发现的:
+
+```bash
+# 不应该再有旧目录
+ls crates | grep clash-verge          # 应该没有输出
+# 不应该再有对 7 个旧 crate 的引用(外部依赖 clash_verge_logger / service_ipc 不算)
+git grep -nE 'clash[-_]verge[-_](draft|i18n|limiter|logging|media[-_]unlock|signal|sysinfo)'
+```
+
+最后在 Windows 构建产物上手工冒烟(owner 做):能启动、托盘菜单的文字正常(i18n crate)、
+首页的系统信息卡片能显示(sysinfo 插件的 `get_system_info`)、Deno Push 页和免费池页能打开。
+
+PR 15 踩过的坑可以当反例:改名时漏搬了 `tauri-plugin-spigot-sysinfo/src/commands.rs`
+和 8 个 i18n 语言文件,结果从 `cf44079` 起每次构建都报
+`error[E0583]: file not found for module commands`,直到 PR 15 才修好。所以第 3 步是
+**整目录改名后搬**,不要只复制 `Cargo.toml` 和 `lib.rs`。
+
 ## 使用方法
 
 1. 打开**代理**页，先点**测延迟**按钮（推送用的是内核里已有的延迟数据，不会自己重测）
@@ -552,3 +688,52 @@ GitHub 产物服务的 403 —— 日志里文件已经找到、65MB 也传完�
 **"那 Windows 真挂了怎么办"** —— 由已有的 `fail_on_unmatched_files: true` 兜底:
 找不到 zip 就红着失败。那道检查本来是为"空 Release"加的,正好也能承担这件事,
 不用再写一层条件。仍然排除 `cancelled`:并发取消(有新构建顶上来)时不该发版。
+
+## 改动内容(2026-12-09):免费池页面(只读)
+
+左侧导航在 **Deno Push 之后**新增一页「免费池 / Free Pool」(路径 `/free-pool`),
+看 nodes-sub 服务端定时抓来的免费节点池:抓取是否正常、池子里有什么。对应 Issue #20,
+规格写在 `docs/FREE_POOL.md`。
+
+**只读。** 只调 `GET /free/status` 和 `GET /free/pool?format=json`,不实测、不推送、
+不改本机配置。节点实测、多池、调 `/config` 留到下一版。
+
+| 文件 | 性质 | 说明 |
+|---|---|---|
+| `src/services/free-pool.ts` | 新增 | 拉 `/free/status`、`/free/pool`;错误分类成 `FreePoolError` |
+| `src/pages/free-pool.tsx` | 新增 | 整页:健康状态 + 池子概况 + 节点列表 + 复制 |
+| `src/components/free-pool/pool-table.tsx` | 新增 | 节点列表,虚拟化渲染 |
+| `tests/free-pool.test.ts` | 新增 | 单元测试 |
+| `docs/FREE_POOL.md` | 新增 | 客户端规格 |
+| `src/pages/_navigation-meta.ts` | 修改(+5 行) | 加一条 `freePool` |
+| `src/pages/_navigation.tsx` | 修改(+11 行) | 导入页面、加图标和条目 |
+| `src/locales/en/layout.json`<br>`src/locales/zh/layout.json` | 修改 | 导航标签和页面文案 |
+| `src/types/generated/i18n-*.ts` | 生成物 | `node scripts/generate-i18n-keys.mjs` 重新生成 |
+
+### 页面上有什么
+
+- **顶部:健康状态。** 颜色(`ok` 绿 / `degraded` 黄 / `overdue` 红 / `never` 灰)+ 服务端
+  给的一句话 + 最近一轮各个源的结果 + 缺席的已启用源;旁边是池子总数、不同凭据数、协议分布。
+- **列表:** 名称、协议、服务器:端口、来源、出现次数、最近出现时间。可按名称 / 服务器 / 来源
+  搜索,按协议筛选。
+- **复制:**「复制全部链接」复制已拉到的全部节点,「复制选中链接」复制勾选的;每行一条分享链接。
+
+### 几个当时想清楚了的点
+
+- **地址和密钥不另外填。** 复用设置页「Deno Push」一节的 `pushUrl` / `PUSH_KEY`:
+  地址跟 `/switch` 一样从 `pushUrl` 推出来(`new URL('/free/status', pushUrl)`),
+  鉴权用同一个 `Authorization: Bearer <PUSH_KEY>`。理由同服务开关那一节 —— 两个地址
+  永远在同一台服务器上,分开填只会填错。
+- **错误按原因分类,不只说"请求失败"。** 没配地址/密钥(本地判断,不发请求)、401 密钥错、
+  404 或返回的不是 JSON(服务端还没更新到带这两个接口的版本)、503 服务端没配存储、
+  网络失败、其它 HTTP 错误 —— 每种给一句能照着做的中英文提示。对照表在 `docs/FREE_POOL.md`。
+- **两个接口各管各的。** 状态拉不到不影响列表显示,反过来也一样。
+- **列表照 Deno Push 节点表的做法虚拟化**(`@tanstack/react-virtual`)。服务端一次最多给
+  5000 条,全量渲染会卡。
+
+### 上游冲突面
+
+跟 Deno Push 那页一样,新代码都在新增文件里。碰到的上游文件只有两个导航文件(在列表末尾
+追加一项)和 en / zh 两份 `layout.json`(加键),都是追加,合上游时最容易处理。
+语言包只加 en 和 zh,理由同 Deno Push 那一节:`t()` 的类型从 en 生成,运行时其它语言
+回落到 zh。
