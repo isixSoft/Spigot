@@ -18,9 +18,9 @@ use std::{
 
 use anyhow::{Context as _, Result, bail};
 use arc_swap::ArcSwap;
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
+use spigot_logging::{Type, logging};
 use tokio::sync::Notify;
 
 #[cfg(test)]

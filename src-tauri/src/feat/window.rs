@@ -3,8 +3,8 @@ use crate::core::{CoreManager, handle};
 use crate::module::lightweight;
 use crate::utils;
 use crate::utils::window_manager::WindowManager;
-use clash_verge_logging::{Type, logging};
 use parking_lot::Mutex;
+use spigot_logging::{Type, logging};
 use tokio::time::Duration;
 #[cfg(target_os = "macos")]
 use tokio::time::timeout;
@@ -110,7 +110,7 @@ pub async fn open_or_close_dashboard() {
     logging!(info, Type::Window, "Window toggle result: {result:?}");
 }
 
-pub async fn quit() -> clash_verge_signal::ShutdownOutcome {
+pub async fn quit() -> spigot_signal::ShutdownOutcome {
     logging!(debug, Type::System, "启动退出流程");
     // 设置退出标志
     handle::Handle::global().set_is_exiting();
@@ -133,13 +133,13 @@ pub async fn quit() -> clash_verge_signal::ShutdownOutcome {
             "app_quit::core_stop_failed",
             cleanup_result.stop_error.unwrap_or_default(),
         );
-        return clash_verge_signal::ShutdownOutcome::Canceled;
+        return spigot_signal::ShutdownOutcome::Canceled;
     }
 
     utils::server::shutdown_embedded_server();
     let app_handle = handle::Handle::app_handle();
     app_handle.exit(if cleanup_result.all_success { 0 } else { 1 });
-    clash_verge_signal::ShutdownOutcome::Committed
+    spigot_signal::ShutdownOutcome::Committed
 }
 
 pub async fn clean_async() -> CleanupResult {

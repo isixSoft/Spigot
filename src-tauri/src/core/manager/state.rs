@@ -9,10 +9,10 @@ use crate::{
     utils::dirs,
 };
 use anyhow::{Context as _, Result};
-use clash_verge_logging::Type;
 use compact_str::CompactString;
 use log::Level;
 use scopeguard::defer;
+use spigot_logging::Type;
 use std::path::Path;
 use tauri_plugin_mihomo::MihomoExt as _;
 use tauri_plugin_shell::ShellExt as _;
@@ -102,7 +102,7 @@ impl CoreManager {
         let config_dir = dirs::app_home_dir()?;
 
         #[cfg(unix)]
-        let previous_mask = unsafe { tauri_plugin_clash_verge_sysinfo::libc::umask(0o077) };
+        let previous_mask = unsafe { tauri_plugin_spigot_sysinfo::libc::umask(0o077) };
         let command = app_handle
             .shell()
             .sidecar(clash_core.as_str())
@@ -154,7 +154,7 @@ impl CoreManager {
 
         #[cfg(unix)]
         unsafe {
-            tauri_plugin_clash_verge_sysinfo::libc::umask(previous_mask)
+            tauri_plugin_spigot_sysinfo::libc::umask(previous_mask)
         };
 
         let pid = child.pid();

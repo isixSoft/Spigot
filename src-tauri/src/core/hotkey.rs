@@ -5,8 +5,8 @@ use crate::utils::window_manager::WindowManager;
 use crate::{config::Config, core::handle, feat, module::lightweight::entry_lightweight_mode};
 use anyhow::{Result, bail};
 use arc_swap::ArcSwap;
-use clash_verge_logging::{Type, logging};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::{
     collections::HashMap,
     fmt,

@@ -1,4 +1,4 @@
-use clash_verge_logging::{Type, logging};
+use spigot_logging::{Type, logging};
 #[cfg(target_os = "macos")]
 use std::path::Path;
 use std::path::PathBuf;

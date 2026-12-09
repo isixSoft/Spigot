@@ -1,9 +1,9 @@
 use super::CmdResult;
 use crate::{cmd::StringifyErr as _, config::Config, core::CoreManager, utils::yaml_emitter};
 use anyhow::{Context as _, anyhow};
-use clash_verge_logging::{Type, logging};
 use serde_yaml_ng::Mapping;
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::collections::{HashMap, HashSet};
 
 #[tauri::command]

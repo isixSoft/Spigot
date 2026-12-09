@@ -1,7 +1,7 @@
 use crate::{core::handle, utils::resolve::window::build_new_window};
-use clash_verge_limiter::Limiter;
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::Lazy;
+use spigot_limiter::Limiter;
+use spigot_logging::{Type, logging};
 use std::pin::Pin;
 use std::time::Duration;
 use tauri::{Manager as _, WebviewWindow, Wry};
@@ -29,7 +29,7 @@ const WINDOW_OPERATION_DEBOUNCE_MS: u64 = 625;
 static WINDOW_OPERATION_LIMITER: Lazy<Limiter> = Lazy::new(|| {
     Limiter::new(
         Duration::from_millis(WINDOW_OPERATION_DEBOUNCE_MS),
-        clash_verge_limiter::SystemClock,
+        spigot_limiter::SystemClock,
     )
 });
 

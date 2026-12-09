@@ -1,11 +1,11 @@
-pub use clash_verge_media_unlock::UnlockItem;
 use reqwest::{Client, Proxy};
+pub use spigot_media_unlock::UnlockItem;
 use std::time::Duration;
 use tauri::{command, ipc::Channel};
 
 #[command]
 pub fn get_unlock_items() -> Vec<UnlockItem> {
-    clash_verge_media_unlock::default_unlock_items()
+    spigot_media_unlock::default_unlock_items()
 }
 
 async fn create_client() -> Result<Client, String> {
@@ -28,7 +28,7 @@ async fn create_client() -> Result<Client, String> {
 #[command]
 pub async fn check_media_unlock(on_complete: Channel<UnlockItem>) -> Result<Vec<UnlockItem>, String> {
     let client = create_client().await?;
-    Ok(clash_verge_media_unlock::check_media_unlock(&client, |item| {
+    Ok(spigot_media_unlock::check_media_unlock(&client, |item| {
         let _ = on_complete.send(item.clone());
     })
     .await)
@@ -37,5 +37,5 @@ pub async fn check_media_unlock(on_complete: Channel<UnlockItem>) -> Result<Vec<
 #[command]
 pub async fn check_media_unlock_item(name: String) -> Result<UnlockItem, String> {
     let client = create_client().await?;
-    clash_verge_media_unlock::check_media_unlock_item(&client, &name).await
+    spigot_media_unlock::check_media_unlock_item(&client, &name).await
 }

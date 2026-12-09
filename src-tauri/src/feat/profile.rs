@@ -5,8 +5,8 @@ use crate::{
     utils::help::{mask_err, mask_url},
 };
 use anyhow::{Result, bail};
-use clash_verge_logging::{Type, logging, logging_error};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging, logging_error};
 
 /// Toggle proxy profile
 pub async fn toggle_proxy_profile(profile_index: String) {

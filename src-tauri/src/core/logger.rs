@@ -7,7 +7,6 @@ use std::{
 };
 
 use anyhow::{Result, bail};
-use clash_verge_logging::{Type, logging};
 use compact_str::CompactString;
 use flexi_logger::{
     Cleanup, Criterion, DeferredNow, FileSpec, LogSpecBuilder, LogSpecification, LoggerHandle,
@@ -15,6 +14,7 @@ use flexi_logger::{
 };
 use log::{Level, LevelFilter, Record};
 use parking_lot::{Mutex, RwLock};
+use spigot_logging::{Type, logging};
 
 use crate::{
     core::{CoreManager, manager::RunningMode, service},
@@ -94,7 +94,7 @@ impl Logger {
             filter_modules.push("tauri");
             #[cfg(feature = "tracing")]
             filter_modules.extend(["tauri_plugin_mihomo", "kode_bridge"]);
-            let logger = logger.filter(Box::new(clash_verge_logging::ModuleFilter::new(
+            let logger = logger.filter(Box::new(spigot_logging::ModuleFilter::new(
                 filter_modules,
                 Some(vec!["tauri_plugin_mihomo"]),
             )));
