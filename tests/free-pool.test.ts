@@ -7,7 +7,8 @@ vi.mock('@tauri-apps/plugin-http', () => ({ fetch: (...a: unknown[]) => fetchMoc
 // deno-push.ts 只被当类型引用;为保险起见把它的运行时依赖也挡掉
 vi.mock('@/services/deno-push', () => ({}))
 
-const { fetchFreePool, fetchFreeStatus, harvestLabel, serverUrlOf } = await import(
+const { FreePoolError, fetchFreePool, fetchFreeStatus, harvestLabel, serverUrlOf, shareLinksOf } =
+  await import(
   '@/services/free-pool'
 )
 
@@ -60,8 +61,43 @@ test('401 说清是密钥不对;返回 HTML 说清是服务端没更新', async 
   await assert.rejects(fetchFreeStatus(S), /还没更新/)
 })
 
-test('harvestLabel:四种状态都有中文标签', () => {
-  assert.equal(harvestLabel('ok').color, 'success')
-  assert.equal(harvestLabel('overdue').color, 'error')
-  assert.equal(harvestLabel('never').text, '还没抓过')
+test('harvestLabel:四种状态映射到文案 key 和颜色', () => {
+  assert.deepEqual(harvestLabel('ok'), { key: 'ok', color: 'success' })
+  assert.deepEqual(harvestLabel('degraded'), { key: 'degraded', color: 'warning' })
+  assert.deepEqual(harvestLabel('overdue'), { key: 'overdue', color: 'error' })
+  assert.deepEqual(harvestLabel('never'), { key: 'never', color: 'default' })
+})
+
+/** 断言抛出的是某种 FreePoolError —— 页面靠 kind 选中英文提示。 */
+async function rejectsKind(p: Promise<unknown>, kind: string) {
+  await assert.rejects(p, (e: unknown) => e instanceof FreePoolError && e.kind === kind)
+}
+
+test('错误分类:没配密钥 / 401 / 404 / HTML / 503 / 网络失败 / 其它', async () => {
+  await rejectsKind(fetchFreePool({ ...S, pushUrl: '' }), 'noConfig')
+  fetchMock.mockResolvedValueOnce(resp(401, 'Unauthorized'))
+  await rejectsKind(fetchFreePool(S), 'unauthorized')
+  fetchMock.mockResolvedValueOnce(resp(404, 'Not Found'))
+  await rejectsKind(fetchFreeStatus(S), 'notDeployed')
+  fetchMock.mockResolvedValueOnce(resp(200, '<!doctype html><html>'))
+  await rejectsKind(fetchFreeStatus(S), 'notDeployed')
+  fetchMock.mockResolvedValueOnce(resp(503, '{"error":"未配置 DATABASE_URL"}'))
+  await rejectsKind(fetchFreePool(S), 'noStorage')
+  fetchMock.mockRejectedValueOnce(new Error('error sending request'))
+  await rejectsKind(fetchFreeStatus(S), 'network')
+  fetchMock.mockResolvedValueOnce(resp(500, 'boom'))
+  await rejectsKind(fetchFreeStatus(S), 'http')
+})
+
+test('fetchFreePool:limit 下限夹到 1,非法值回落 500', async () => {
+  fetchMock.mockResolvedValue(resp(200, JSON.stringify({ count: 0, nodes: [] })))
+  await fetchFreePool(S, -5)
+  await fetchFreePool(S, Number.NaN)
+  assert.match(fetchMock.mock.calls[0][0], /limit=1$/)
+  assert.match(fetchMock.mock.calls[1][0], /limit=500$/)
+})
+
+test('shareLinksOf:每行一条分享链接,空列表是空串', () => {
+  assert.equal(shareLinksOf([{ uri: 'vless://a' }, { uri: 'trojan://b' }]), 'vless://a\ntrojan://b')
+  assert.equal(shareLinksOf([]), '')
 })

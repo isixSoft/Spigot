@@ -4,6 +4,7 @@ import ForkRightOutlinedIcon from '@mui/icons-material/ForkRightOutlined'
 import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined'
 import LanguageOutlinedIcon from '@mui/icons-material/LanguageOutlined'
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined'
+import SavingsOutlinedIcon from '@mui/icons-material/SavingsOutlined'
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined'
 import SubjectOutlinedIcon from '@mui/icons-material/SubjectOutlined'
 import WifiOutlinedIcon from '@mui/icons-material/WifiOutlined'
@@ -21,6 +22,7 @@ import UnlockSvg from '@/assets/image/itemicon/unlock.svg?react'
 import { navigationItems } from './_navigation-meta'
 import ConnectionsPage from './connections'
 import DenoPushPage from './deno-push'
+import FreePoolPage from './free-pool'
 import HomePage from './home'
 import LogsPage from './logs'
 import ProfilePage from './profiles'
@@ -86,5 +88,14 @@ export const navItems: NavigationItem[] = [
       <CloudUploadOutlinedIcon key="svg" />,
     ],
     Component: DenoPushPage,
+  },
+  // Spigot 新增:免费池(只读),排在 Deno Push 之后。图标理由同上。
+  {
+    ...navigationItems.freePool,
+    icon: [
+      <SavingsOutlinedIcon key="mui" />,
+      <SavingsOutlinedIcon key="svg" />,
+    ],
+    Component: FreePoolPage,
   },
 ]
