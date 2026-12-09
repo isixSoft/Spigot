@@ -1,13 +1,14 @@
-# 免费池页面(只读)——客户端规格
+# 免费池页面——客户端规格
 
-> 对应 Issue #20。实现:`src/pages/free-pool.tsx`、`src/components/free-pool/pool-table.tsx`、
+> 对应 Issue #20(只读查看)、Issue #30(发布到 free-published,见文末「发布到 free-published」)。实现:`src/pages/free-pool.tsx`、`src/components/free-pool/pool-table.tsx`、
 > `src/services/free-pool.ts`(单测 `tests/free-pool.test.ts`)。
 
 ## 范围
 
 - 左侧导航在「Deno Push」之后新增「免费池 / Free Pool」页(路径 `/free-pool`)。
-- 只读:只调 `GET /free/status` 和 `GET /free/pool?format=json`。
-- **不做**:节点实测 / 验证、多池、调 `/config`(下一版)。
+- 查看:只调 `GET /free/status` 和 `GET /free/pool?format=json`。
+- 发布(#30):勾选的节点可以发布到 `free-published` 池,见文末一节。除此之外不改服务端、不改本机配置。
+- **不做**:节点实测 / 验证、多池选择、调 `/config`(下一版)。
 
 ## 服务地址与密钥
 
@@ -15,6 +16,9 @@
 
 - 地址:由 `pushUrl` 推出同一台服务器上的路径(`new URL('/free/status', pushUrl)`)。
 - 鉴权:`Authorization: Bearer <PUSH_KEY>`,与 `/push` 同一个密钥。
+- HTTPS(B-2,见 `docs/AGENT-SPEC.md`):带密钥的请求发出前先过 `assertSecureEndpoint`——
+  只放行 `https://` 和本机 `http://localhost` / `127.0.0.1` / `[::1]`;不过关**不发请求**,
+  报 `insecure`(提示去设置页改成 https)。这一条是 PR 37 留下的遗留项,#30 补上。
 
 ## 用到的服务端接口(以 nodes-sub 服务端代码为准)
 
@@ -49,8 +53,28 @@ firstSeen, lastSeen, seenCount`。服务端把 `limit` 夹在 1..5000,并且每�
 | 情况 | 判定 | 提示 |
 | --- | --- | --- |
 | 没配地址或密钥 | 本地判断,不发请求 | 去设置页「Deno Push」填 |
+| 地址不是 https | 本地判断(B-2),不发请求 | 推送地址必须是 https://,去设置页改 |
 | 密钥错 | HTTP 401 | 检查 PUSH_KEY 是否与服务端一致 |
 | 服务端没更新 | HTTP 404,或 200 但返回的不是 JSON(HTML) | 先更新订阅服务 |
 | 服务端没配存储 | HTTP 503 | 服务端没配 DATABASE_URL |
 | 网络失败 | 请求抛异常(断网、解析失败、超时) | 检查网络和推送地址 |
 | 其它 HTTP 错误 | 其它非 2xx | 通用提示 + 状态码和返回片段 |
+
+## 发布到 free-published(Issue #30)
+
+把免费池里勾选的节点发布到服务端的 `free-published` 池,订阅链接里免费节点排在付费节点之后
+(拼接顺序由服务端决定)。
+
+- 接口:复用 P-010 的 `publishToPool`(`docs/AGENT-SPEC.md` P-010),即
+  `POST <pushUrl 同源>/pools/free-published/publish`,鉴权、HTTPS 检查、错误分类(`PublishError.code`)
+  与 P-010 完全一致。poolId 固定为 `free-published`,页面上不选池。
+- 请求体的 `nodes`:勾选的行(不论当前搜索 / 协议筛选是否显示)逐条映射为
+  `{ uri, name, protocol }`——`protocol` 取行的 `proto`,**只发这三个字段**;`uri` 为空的行去掉。
+  其它字段(`uriHash`、`server`、`sourceId`、`seenCount` 等)不发。
+- 模式:`append`(默认)/ `replace` 可选。`replace` 前二次确认(写明将用多少条整池替换
+  free-published;本页没有池列表,不显示现有条数);`append` 不确认。
+- 没勾选节点时发布按钮禁用;发布进行中按钮禁用并显示转圈。
+- 成功:显示服务端返回的 received / published / skipped / deduped / filtered。
+- **发布不改变本地列表**:不刷新免费池、不清勾选;结果和错误只显示在发布区域,不影响上面的状态和列表。
+- 失败文案复用 Deno Push 页「发布到池」的同一套(`layout.components.denoPushPublish.errors.*`)。
+- 不做节点实测(下一版)。

@@ -330,6 +330,7 @@ export interface TranslationResources {
         errors: {
           detail: string
           http: string
+          insecure: string
           network: string
           noConfig: string
           noStorage: string
@@ -350,6 +351,13 @@ export interface TranslationResources {
         }
         noName: string
         poolUnavailable: string
+        publish: {
+          button: string
+          confirmReplace: string
+          hint: string
+          target: string
+          title: string
+        }
         readOnlyHint: string
         refresh: string
         round: {

@@ -120,7 +120,7 @@
   "freePool": {
     "title": "免费池",
     "refresh": "刷新",
-    "readOnlyHint": "只读查看订阅服务抓到的免费节点池。这里的节点没有经过实测。",
+    "readOnlyHint": "查看订阅服务抓到的免费节点池,可把勾选的节点发布到 free-published。这里的节点没有经过实测。",
     "health": {
       "title": "抓取健康状态",
       "ok": "抓取正常",
@@ -170,6 +170,7 @@
     "poolUnavailable": "拿不到节点列表",
     "errors": {
       "noConfig": "还没配推送地址和 PUSH_KEY。去「设置 → Deno Push」里填。",
+      "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页「Deno Push」修改。",
       "unauthorized": "服务器拒绝了密钥(401)。检查「设置 → Deno Push」里的 PUSH_KEY 跟服务端是否一致。",
       "notDeployed": "服务端还没有这个接口(返回 404 或一段网页)。先把订阅服务更新到新版本。",
       "noStorage": "服务端没给免费池配存储(没配 DATABASE_URL)。",
@@ -177,6 +178,13 @@
       "http": "服务器返回了错误。",
       "unknown": "出了意外的错误。",
       "detail": "详情:{{detail}}"
+    },
+    "publish": {
+      "title": "发布到 free-published",
+      "target": "目标池:{{id}}(免费节点,订阅里排在付费节点之后)",
+      "button": "发布选中 {{count}}",
+      "hint": "把下面列表里勾选的节点(含被搜索 / 协议筛选隐藏的)发布到 free-published 池。追加只新增;替换会用这批节点整体换掉池里现有的节点(发布前会再确认一次)。服务端会过滤并去重。发布不会改变本页列表。",
+      "confirmReplace": "用这次选中的 {{count}} 条节点整体替换池「{{id}}」里现有的全部节点?\n订阅里的免费节点会随之变化。"
     }
   }
 }
