@@ -1,0 +1,110 @@
+# PR 检查:每个 PR、每次推送都跑。两个 job 都是 main 的必需检查(job 名 frontend / rust)。
+#
+# 和 build.yml 的分工:build.yml 只在 main 和 tag 上跑,出四个平台的安装包,很慢;
+# 这里只在 Linux 上做"能不能编译、测试过不过",十几分钟内给结论,够拦住回归。
+#
+# 任何一个 job 失败,autofix job 会请 OpenCode 来修(最多 3 次,见 request-autofix.cjs)。
+
+name: PR 检查
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      # 顺序照抄 build.yml:pnpm 必须在 setup-node 之前装好,否则 setup-node 建缓存时找不到 pnpm
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'pnpm'
+      - run: pnpm i
+      - name: Tauri 权限检查
+        run: pnpm check:caps
+      - name: 前端测试
+        run: pnpm test
+
+  rust:
+    name: rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 装 Linux 依赖(和 build.yml 一致)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf
+
+      # rust-toolchain.toml 钉了版本。显式装上,不依赖 rustup 的自动安装行为(各版本不一样)
+      - name: 装 Rust 工具链
+        run: |
+          ch=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+          rustup toolchain install "$ch" --profile minimal -c rustfmt,clippy
+          rustc -vV
+
+      # 工作区根目录是 [workspace],target 在根目录,默认配置正好
+      - uses: swatinem/rust-cache@v2
+
+      # tauri 的构建脚本会检查 externalBin 里的 sidecar 文件和前端产物目录是否存在。
+      # cargo check 只看能不能编译,用空文件占位就够了,不下载真内核。
+      - name: 占位 sidecar 和前端目录
+        run: |
+          set -euo pipefail
+          triple=$(rustc -vV | sed -n 's/^host: //p')
+          mkdir -p src-tauri/sidecar dist
+          for f in $(node -e '
+            const a = require("./src-tauri/tauri.conf.json").bundle?.externalBin || [];
+            const b = require("./src-tauri/tauri.linux.conf.json").bundle?.externalBin || [];
+            console.log([...new Set([...a, ...b].map(p => p.replace(/^\.\//, "")))].join("\n"));
+          '); do
+            touch "src-tauri/$f-$triple"
+            chmod +x "src-tauri/$f-$triple"
+          done
+          ls -la src-tauri/sidecar
+
+      - name: 格式检查
+        run: cargo fmt --all -- --check
+
+      - name: 编译检查
+        run: cargo check --workspace
+
+  autofix:
+    name: autofix
+    needs: [frontend, rust]
+    if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: .github/scripts
+      - if: hashFiles('.github/scripts/request-autofix.cjs') == ''
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.BOT_TOKEN }}
+          script: |
+            const req = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/request-autofix.cjs`);
+            await req({ github, context, core }, { reason: 'ci' });
