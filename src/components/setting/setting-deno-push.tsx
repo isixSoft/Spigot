@@ -13,20 +13,28 @@
  *
  * 推送地址存之前过一遍 pushUrlForSave(B-2):不是 https(本机 http 除外)或不是合法网址的,
  * 显示提示、**不写进设置文件**(文件里保留上一次的地址),其它字段照常保存。
+ *
+ * 「用访问码获取配置」(P-009c):服务地址 + 8 位访问码 → POST <服务地址>/config,成功后把
+ * 返回的 6 个字段合并进设置文件(applyConfigByCode)。**访问码只在这个组件的 state 里**,
+ * 不落盘、不打日志、不进错误提示,成功后清空。约定见 docs/AGENT-SPEC.md P-009c。
  */
 
-import { Box, TextField, Typography } from '@mui/material'
+import { Box, Button, TextField, Typography } from '@mui/material'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Switch } from '@/components/base'
 import {
+  applyConfigByCode,
+  ConfigCodeError,
+  type ConfigCodeErrorCode,
   DEFAULT_SETTINGS,
   type DenoPushSettings,
   type EndpointProblem,
   loadSettings,
   pushUrlForSave,
   saveSettings,
+  serviceUrlOf,
   switchUrlOf,
 } from '@/services/deno-push'
 import { showNotice } from '@/services/notice-service'
@@ -52,11 +60,18 @@ const SettingDenoPush = ({ onError }: Props) => {
   /** 设置文件里现在的推送地址。地址不过关时存它,不存输入框里的 */
   const savedUrlRef = useRef('')
 
+  // 访问码换配置。code 只活在内存里,不进设置文件
+  const [serviceUrl, setServiceUrl] = useState('')
+  const [code, setCode] = useState('')
+  const [fetching, setFetching] = useState(false)
+  const [codeError, setCodeError] = useState<ConfigCodeErrorCode | null>(null)
+
   useEffect(() => {
     loadSettings()
       .then((v) => {
         setS(v)
         savedUrlRef.current = v.pushUrl
+        setServiceUrl(serviceUrlOf(v.pushUrl))
         setLoaded(true)
       })
       .catch(onError)
@@ -84,10 +99,79 @@ const SettingDenoPush = ({ onError }: Props) => {
     }
   }
 
+  const fetchByCode = async () => {
+    setFetching(true)
+    setCodeError(null)
+    try {
+      const next = await applyConfigByCode(serviceUrl, code)
+      setS(next)
+      savedUrlRef.current = next.pushUrl
+      setUrlProblem(null)
+      setCode('')
+      showNotice.success('settings.components.denoPush.configByCodeSuccess')
+    } catch (e) {
+      // 只按 code 显示固定文案;不把错误对象(哪怕不含码)写进界面或日志
+      if (e instanceof ConfigCodeError) setCodeError(e.code)
+      else onError(e as Error)
+    } finally {
+      setFetching(false)
+    }
+  }
+
   const switchUrl = switchUrlOf(s.pushUrl)
 
   return (
     <SettingList title="Deno Push">
+      <SettingItem
+        label={t('settings.components.denoPush.configByCodeLabel')}
+        secondary={
+          <Typography
+            component="span"
+            variant="body2"
+            color={codeError ? 'error' : 'text.secondary'}
+          >
+            {codeError
+              ? t(`settings.components.denoPush.configByCodeErrors.${codeError}`)
+              : t('settings.components.denoPush.configByCodeHint')}
+          </Typography>
+        }
+      >
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          <TextField
+            size="small"
+            autoComplete="off"
+            sx={{ width: 180 }}
+            placeholder={t('settings.components.denoPush.configByCodeService')}
+            value={serviceUrl}
+            disabled={!loaded || fetching}
+            error={codeError === 'insecure' || codeError === 'invalid_url'}
+            onChange={(e) => setServiceUrl(e.target.value)}
+          />
+          <TextField
+            size="small"
+            autoComplete="off"
+            sx={{ width: 110 }}
+            slotProps={{ htmlInput: { spellCheck: false, maxLength: 16 } }}
+            placeholder={t('settings.components.denoPush.configByCodeCode')}
+            value={code}
+            disabled={!loaded || fetching}
+            error={codeError === 'invalid_code' || codeError === 'unauthorized'}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && serviceUrl && code) void fetchByCode()
+            }}
+          />
+          <Button
+            variant="contained"
+            size="small"
+            disabled={!loaded || fetching || !serviceUrl.trim() || !code.trim()}
+            onClick={() => void fetchByCode()}
+          >
+            {t('settings.components.denoPush.configByCodeButton')}
+          </Button>
+        </Box>
+      </SettingItem>
+
       <SettingItem
         label="推送地址"
         secondary={

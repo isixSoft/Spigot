@@ -276,7 +276,25 @@
     },
     "denoPush": {
       "pushUrlInsecure": "The push URL must start with https://, otherwise the key would be sent in plain text. For local testing you can use http://localhost, http://127.0.0.1 or http://[::1]. This address was not saved.",
-      "pushUrlInvalid": "This is not a valid URL. It was not saved."
+      "pushUrlInvalid": "This is not a valid URL. It was not saved.",
+      "configByCodeLabel": "Get config with access code",
+      "configByCodeHint": "Enter the service URL and the 8-character access code to fill in the push URL, key and test settings. The access code is not saved.",
+      "configByCodeService": "Service URL",
+      "configByCodeCode": "Access code",
+      "configByCodeButton": "Get",
+      "configByCodeSuccess": "Config received and saved",
+      "configByCodeErrors": {
+        "invalid_code": "Invalid access code: it must be 8 characters of uppercase letters and digits, without I, O, 0 or 1.",
+        "invalid_url": "The service URL is not a valid URL.",
+        "insecure": "The service URL must start with https://, otherwise the key would be sent in plain text. For local testing you can use http://localhost, http://127.0.0.1 or http://[::1].",
+        "unauthorized": "The access code is invalid or has expired (codes change every quarter).",
+        "rate_limited": "Too many requests. Please try again in a minute.",
+        "unavailable": "The service is not configured yet. Please contact the administrator.",
+        "outdated": "This address has no access code endpoint. Check the service URL, or the service has not been updated yet.",
+        "bad_response": "The service returned an incomplete config or a push URL that is not https. Nothing was saved.",
+        "http": "The service returned an error. Please try again later.",
+        "network": "Cannot reach the service URL. Check your network and the address."
+      }
     }
   },
   "modals": {

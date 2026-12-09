@@ -1372,6 +1372,181 @@ export async function savePoolId(poolId: string): Promise<void> {
   await saveSettings({ ...cur, poolId })
 }
 
+// ---------------------------------------------------------------- 访问码换配置(P-009c)
+//
+// 契约:nodes-sub docs/CONFIG_AUTH_CODE.md、routes/config.ts;客户端约定见 docs/AGENT-SPEC.md P-009c。
+// POST <服务地址>/config,body {"code":"<访问码>"},不带 PUSH_KEY;成功返回 6 个配置字段(含 pushKey)。
+//
+// 访问码等同于拿推送权限的凭据,所以:
+//   - 不落盘、不进日志;ConfigCodeError 的 message 只带状态码,不带返回体(200 的返回体里有 pushKey)。
+//   - 成功响应里有 pushKey,所以服务地址同样要过 checkSecureEndpoint(https,本机 http 例外)。
+//   - 不跟随重定向:3xx 可能把带码的 POST 转到别的(甚至 http)地址。
+
+/** 与服务端 auth.ts 的 CHARS 对齐:8 位,大写字母去掉 I/O,数字去掉 0/1。 */
+export const ACCESS_CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/
+
+/** 去掉所有空白(粘贴时常带空格/换行)并转大写。服务端只 trim + 大写,发出去的是规范化后的码。 */
+export function normalizeAccessCode(input: string): string {
+  return input.replace(/\s+/g, '').toUpperCase()
+}
+
+/** 访问码格式对就返回规范化后的码,不对返回 null。 */
+export function checkAccessCode(input: string): string | null {
+  const code = normalizeAccessCode(input)
+  return ACCESS_CODE_RE.test(code) ? code : null
+}
+
+/** 从服务地址推出 /config 的地址(同源)。不是合法 URL 就返回 null。 */
+export function configUrlOf(serviceUrl: string): string | null {
+  try {
+    return new URL('/config', serviceUrl.trim()).toString()
+  } catch {
+    return null
+  }
+}
+
+/** 从推送地址推出默认的服务地址(origin)。推送地址没填或不合法返回空串。 */
+export function serviceUrlOf(pushUrl: string): string {
+  try {
+    return new URL(pushUrl).origin
+  } catch {
+    return ''
+  }
+}
+
+/** /config 成功时返回的字段(服务端白名单)。 */
+export type ConfigFromCode = Pick<
+  DenoPushSettings,
+  'pushUrl' | 'pushKey' | 'maxNodes' | 'maxDelay' | 'minKeep' | 'geoipStrict'
+>
+
+/**
+ * 访问码换配置失败的原因。界面按 code 选文案(有中英文),message 只给日志看,
+ * **不含访问码、pushKey 和返回体**。各 code 的含义见 docs/AGENT-SPEC.md P-009c。
+ */
+export type ConfigCodeErrorCode =
+  | 'invalid_code'
+  | 'invalid_url'
+  | 'insecure'
+  | 'unauthorized'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'outdated'
+  | 'bad_response'
+  | 'http'
+  | 'network'
+
+export class ConfigCodeError extends Error {
+  readonly code: ConfigCodeErrorCode
+  readonly status?: number
+  constructor(code: ConfigCodeErrorCode, message: string, status?: number) {
+    super(message)
+    this.name = 'ConfigCodeError'
+    this.code = code
+    this.status = status
+  }
+}
+
+/** 正数才用,否则保留原值。旧表 spigot_config 原样透传,数字可能是字符串。 */
+function positiveOr(v: unknown, fallback: number): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN
+  return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+/**
+ * 把 /config 的返回体映射成设置字段。缺 pushUrl / pushKey、或 pushUrl 不是 https(本机 http 除外)
+ * 时抛 ConfigCodeError('bad_response')。数字 / 布尔字段不合法时用 base 里的原值。
+ */
+export function mapConfigResponse(data: unknown, base: DenoPushSettings): ConfigFromCode {
+  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  const pushUrl = typeof d.pushUrl === 'string' ? d.pushUrl.trim() : ''
+  const pushKey = typeof d.pushKey === 'string' ? d.pushKey.trim() : ''
+  if (!pushUrl || !pushKey) {
+    throw new ConfigCodeError('bad_response', '返回里缺少 pushUrl 或 pushKey', 200)
+  }
+  if (checkSecureEndpoint(pushUrl)) {
+    throw new ConfigCodeError('bad_response', '返回的推送地址不是 https,没有保存', 200)
+  }
+  return {
+    pushUrl,
+    pushKey,
+    maxNodes: positiveOr(d.maxNodes, base.maxNodes),
+    maxDelay: positiveOr(d.maxDelay, base.maxDelay),
+    minKeep: positiveOr(d.minKeep, base.minKeep),
+    geoipStrict: typeof d.geoipStrict === 'boolean' ? d.geoipStrict : base.geoipStrict,
+  }
+}
+
+/**
+ * 用访问码向服务端换配置,只请求、不保存。
+ * 码格式不对 / 地址不合法 / 不是 https 时抛错且**不发请求**。
+ */
+export async function fetchConfigByCode(
+  serviceUrl: string,
+  codeInput: string,
+  base: DenoPushSettings = DEFAULT_SETTINGS,
+): Promise<ConfigFromCode> {
+  const code = checkAccessCode(codeInput)
+  if (!code) throw new ConfigCodeError('invalid_code', '访问码格式不对')
+  const url = configUrlOf(serviceUrl)
+  if (!url) throw new ConfigCodeError('invalid_url', '服务地址不是合法的网址')
+  const problem = checkSecureEndpoint(url)
+  if (problem) {
+    throw new ConfigCodeError(
+      problem === 'invalid' ? 'invalid_url' : 'insecure',
+      new InsecureEndpointError(problem, url).message,
+    )
+  }
+
+  let r: Response
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+      connectTimeout: 15000,
+      maxRedirections: 0,
+    })
+  } catch {
+    // 不带原始异常文本:不确定底层会不会把请求内容带进去
+    throw new ConfigCodeError('network', '连不上服务地址')
+  }
+
+  const status = r.status
+  const body = await r.text().catch(() => '')
+  const ct = r.headers.get('content-type') ?? ''
+  if (status === 401) throw new ConfigCodeError('unauthorized', 'HTTP 401', status)
+  if (status === 429) throw new ConfigCodeError('rate_limited', 'HTTP 429', status)
+  if (status === 503) throw new ConfigCodeError('unavailable', 'HTTP 503', status)
+  if (looksHtml(ct, body) || status === 404 || status === 405) {
+    throw new ConfigCodeError('outdated', `HTTP ${status}`, status)
+  }
+  if (!r.ok) throw new ConfigCodeError('http', `HTTP ${status}`, status)
+
+  let data: unknown
+  try {
+    data = JSON.parse(body)
+  } catch {
+    throw new ConfigCodeError('bad_response', '返回的不是 JSON', status)
+  }
+  return mapConfigResponse(data, base)
+}
+
+/**
+ * 用访问码换配置并保存。先重新读一遍设置文件再合并 6 个字段写回(poolId 等不动),
+ * 返回保存后的设置。**访问码不进设置文件。**
+ */
+export async function applyConfigByCode(
+  serviceUrl: string,
+  codeInput: string,
+): Promise<DenoPushSettings> {
+  const cur = await loadSettings()
+  const cfg = await fetchConfigByCode(serviceUrl, codeInput, cur)
+  const next: DenoPushSettings = { ...cur, ...cfg }
+  await saveSettings(next)
+  return next
+}
+
 
 // ---------------------------------------------------------------- 主流程
 
