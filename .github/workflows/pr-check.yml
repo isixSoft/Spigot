@@ -64,13 +64,15 @@ jobs:
       # 工作区根目录是 [workspace],target 在根目录,默认配置正好
       - uses: swatinem/rust-cache@v2
 
-      # tauri 的构建脚本会检查 externalBin 里的 sidecar 文件和前端产物目录是否存在。
-      # cargo check 只看能不能编译,用空文件占位就够了,不下载真内核。
-      - name: 占位 sidecar 和前端目录
+      # tauri 的构建脚本会检查 externalBin 里的 sidecar 文件、bundle.resources 里的
+      # src-tauri/resources 目录、前端产物目录是否存在。这些在正式构建里由 pnpm prebuild
+      # 下载生成;cargo check 只看能不能编译,用空文件占位就够了,不下载真内核。
+      - name: 占位 sidecar、resources 和前端目录
         run: |
           set -euo pipefail
           triple=$(rustc -vV | sed -n 's/^host: //p')
-          mkdir -p src-tauri/sidecar dist
+          mkdir -p src-tauri/sidecar src-tauri/resources dist
+          touch src-tauri/resources/.ci-placeholder
           for f in $(node -e '
             const a = require("./src-tauri/tauri.conf.json").bundle?.externalBin || [];
             const b = require("./src-tauri/tauri.linux.conf.json").bundle?.externalBin || [];
