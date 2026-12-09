@@ -205,6 +205,7 @@ Issue #28。服务端契约以 nodes-sub `docs/CONFIG_AUTH_CODE.md` 和 `routes/
   服务地址默认取当前推送地址的 origin;请求发到服务地址同源的 `/config`(`configUrlOf`,与 `/pools` 的做法一样)。
 - 请求:`POST <服务地址>/config`,`content-type: application/json`,body 只有 `{"code":"<访问码>"}`。
   **不带** `Authorization` / PUSH_KEY。
+  不跟随重定向(`maxRedirections: 0`),3xx 按 `http` 失败处理,免得带码的请求被转到别的地址。
 - 访问码本地先校验(`normalizeAccessCode` / `checkAccessCode`):去掉所有空白、转大写后,
   必须匹配 `^[A-HJ-NP-Z2-9]{8}$`(8 位,字符集 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`,没有 I、O、0、1)。
   不合格不发请求。发出去的是规范化后的码。
