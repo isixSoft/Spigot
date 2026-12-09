@@ -15,10 +15,10 @@ use crate::{
     feat,
     utils::{dirs, help},
 };
-use clash_verge_draft::{Draft, SharedDraft};
-use clash_verge_logging::{Type, logging, logging_error};
 use scopeguard::defer;
 use smartstring::alias::String;
+use spigot_draft::{Draft, SharedDraft};
+use spigot_logging::{Type, logging, logging_error};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static CURRENT_SWITCHING_PROFILE: AtomicBool = AtomicBool::new(false);
@@ -458,7 +458,7 @@ mod tests {
     use super::{commit_current_profile, run_profile_config_update_transition};
     use crate::config::{IProfiles, PrfItem};
     use crate::core::validate::ValidationOutcome;
-    use clash_verge_draft::Draft;
+    use spigot_draft::Draft;
     use std::{
         sync::{
             Arc,

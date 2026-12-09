@@ -1,8 +1,8 @@
 use crate::core::{CoreManager, handle, manager::RunningMode};
 use anyhow::Result;
 use async_trait::async_trait;
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::OnceCell;
+use spigot_logging::{Type, logging};
 use std::{fs, path::PathBuf};
 use tauri::Manager as _;
 

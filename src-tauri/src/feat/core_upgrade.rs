@@ -12,7 +12,7 @@ use crate::{
     utils::network::{NetworkManager, ProxyType},
 };
 use anyhow::{Context as _, Result, anyhow, bail};
-use clash_verge_logging::{Type, logging};
+use spigot_logging::{Type, logging};
 use std::{
     env::current_exe,
     ffi::OsStr,

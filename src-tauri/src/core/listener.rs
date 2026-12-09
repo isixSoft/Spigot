@@ -1,10 +1,10 @@
 use anyhow::{Context as _, Result, anyhow, bail};
-use clash_verge_logging::{Type as LogType, logging};
 #[cfg(target_os = "macos")]
 use network_interface::{NetworkInterface, NetworkInterfaceConfig as _};
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
 use socket2::{Domain, Protocol, SockAddr, Socket, Type};
+use spigot_logging::{Type as LogType, logging};
 use std::{
     io,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},

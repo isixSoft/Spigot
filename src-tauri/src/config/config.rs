@@ -15,10 +15,10 @@ use crate::{
 };
 use anyhow::{Result, anyhow};
 use backon::{ExponentialBuilder, Retryable as _};
-use clash_verge_draft::Draft;
-use clash_verge_logging::{Type, logging, logging_error};
 use serde_yaml_ng::{Mapping, Value};
 use smartstring::alias::String;
+use spigot_draft::Draft;
+use spigot_logging::{Type, logging, logging_error};
 use std::{
     collections::HashSet,
     path::PathBuf,
@@ -82,7 +82,7 @@ impl Config {
         Self::ensure_default_profile_items().await?;
 
         let verge = Self::verge().await.latest_arc();
-        clash_verge_i18n::sync_locale(verge.language.as_deref());
+        spigot_i18n::sync_locale(verge.language.as_deref());
 
         Ok(())
     }

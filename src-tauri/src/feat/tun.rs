@@ -2,8 +2,8 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use clash_verge_logging::{Type, logging};
 use scopeguard::defer;
+use spigot_logging::{Type, logging};
 
 use crate::{
     config::{Config, IVerge},

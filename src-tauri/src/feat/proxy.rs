@@ -10,7 +10,7 @@ use crate::{
         window_manager::WindowManager,
     },
 };
-use clash_verge_logging::{Type, logging};
+use spigot_logging::{Type, logging};
 use std::env;
 use tauri_plugin_clipboard_manager::ClipboardExt as _;
 

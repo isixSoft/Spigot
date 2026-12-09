@@ -6,9 +6,9 @@ use crate::{
 };
 use anyhow::Result;
 use chrono::Local;
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::OnceCell;
 use parking_lot::RwLock;
+use spigot_logging::{Type, logging};
 use std::{
     path::PathBuf,
     sync::{

@@ -10,8 +10,8 @@ use crate::{
     module::auto_backup::{AutoBackupManager, AutoBackupTrigger},
     utils::dirs,
 };
-use clash_verge_logging::{Type, logging};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use tokio::fs;
 
 /// 保存profiles的配置

@@ -18,7 +18,6 @@ use crate::{
     process::AsyncHandler,
 };
 use anyhow::{Context as _, Result, bail};
-use clash_verge_logging::{Type, logging};
 use clash_verge_service_ipc::{
     MacosProxyConfig, OwnerSessionProof, ProxyApplyOutcome, RuntimeBundle, ServiceErrorCode, StageRuntimeOutcome,
     StartClashRequest, WriterConfig,
@@ -26,6 +25,7 @@ use clash_verge_service_ipc::{
 use compact_str::CompactString;
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
+use spigot_logging::{Type, logging};
 use std::{
     borrow::Cow,
     env::current_exe,
@@ -682,7 +682,7 @@ fn install_service() -> Result<()> {
 #[cfg(target_os = "linux")]
 fn linux_running_as_root() -> bool {
     use crate::core::handle;
-    use tauri_plugin_clash_verge_sysinfo::is_current_app_handle_admin;
+    use tauri_plugin_spigot_sysinfo::is_current_app_handle_admin;
     let app_handle = handle::Handle::app_handle();
     is_current_app_handle_admin(app_handle)
 }
@@ -702,9 +702,9 @@ fn uninstall_service() -> Result<()> {
     let uninstall_path = macos_service_tool_path(&uninstall_path)?;
     let uninstall_shell: String = uninstall_path.to_string_lossy().into_owned();
 
-    // clash_verge_i18n::sync_locale(Config::verge().await.latest_arc().language.as_deref());
+    // spigot_i18n::sync_locale(Config::verge().await.latest_arc().language.as_deref());
 
-    let prompt = clash_verge_i18n::t!("service.adminUninstallPrompt");
+    let prompt = spigot_i18n::t!("service.adminUninstallPrompt");
     // 先清理服务残留,再执行卸载器。
     let uninstall_quoted = shell_single_quote(&uninstall_shell);
     let shell = format!("cd /; {}; {uninstall_quoted}", macos_force_stop_core_shell());
@@ -741,10 +741,10 @@ fn install_service() -> Result<()> {
     macos_service_tool_path(&binary_path)?;
     let install_path = macos_service_tool_path(&install_path)?;
 
-    // clash_verge_i18n::sync_locale(Config::verge().await.latest_arc().language.as_deref());
+    // spigot_i18n::sync_locale(Config::verge().await.latest_arc().language.as_deref());
 
-    let gid = tauri_plugin_clash_verge_sysinfo::current_gid();
-    let prompt = clash_verge_i18n::t!("service.adminInstallPrompt");
+    let gid = tauri_plugin_spigot_sysinfo::current_gid();
+    let prompt = spigot_i18n::t!("service.adminInstallPrompt");
     let shell = macos_install_shell(&install_path, gid);
     let shell = escape_osascript_double_quoted_string(&shell);
     let command = format!(r#"do shell script "{shell}" with administrator privileges with prompt "{prompt}""#);
