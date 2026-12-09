@@ -273,6 +273,10 @@
           }
         }
       }
+    },
+    "denoPush": {
+      "pushUrlInsecure": "推送地址必须以 https:// 开头,否则密钥会明文传输。本机调试可以用 http://localhost、http://127.0.0.1 或 http://[::1]。这个地址没有保存。",
+      "pushUrlInvalid": "这不是一个合法的网址,没有保存。"
     }
   },
   "modals": {

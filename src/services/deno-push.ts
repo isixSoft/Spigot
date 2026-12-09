@@ -712,6 +712,89 @@ export function utf8ToBase64(s: string): string {
   return btoa(bin)
 }
 
+// ---------------------------------------------------------------- 带密钥请求的地址检查(B-2)
+//
+// PUSH_KEY 是服务端的管理密钥,走明文 http 等于把它发给沿途每一跳。所以**所有**带
+// `Authorization: Bearer <PUSH_KEY>` 的请求都只发到 https;只有本机回环地址
+// (localhost / 127.0.0.1 / [::1])的 http 例外,方便本地调试 Deno 服务。
+//
+// 检查只有这一份:带密钥的请求一律走 authedFetch,它先 assertSecureEndpoint 再发。
+// 以后加新接口(/free/*、publish …)也走 authedFetch,不要直接 fetch 加 authorization 头。
+
+/** http 也放行的本机回环主机名。URL.hostname 里的 IPv6 带方括号。 */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** insecure = 不是 https(且不是本机 http);invalid = 不是合法的 URL */
+export type EndpointProblem = 'insecure' | 'invalid'
+
+/** 地址能不能带密钥发请求。能就返回 null,不能返回原因。 */
+export function checkSecureEndpoint(url: string): EndpointProblem | null {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return 'invalid'
+  }
+  if (u.protocol === 'https:') return null
+  if (u.protocol === 'http:' && LOOPBACK_HOSTS.has(u.hostname.toLowerCase())) return null
+  return 'insecure'
+}
+
+export class InsecureEndpointError extends Error {
+  readonly reason: EndpointProblem
+  constructor(reason: EndpointProblem, url: string) {
+    super(
+      reason === 'invalid'
+        ? `推送地址不是合法的网址,没有发请求: ${url}`
+        : '推送地址必须是 https://(本机调试可用 http://localhost),' +
+            `没有发请求,以免密钥明文外泄: ${url}`,
+    )
+    this.name = 'InsecureEndpointError'
+    this.reason = reason
+  }
+}
+
+/** 不能带密钥发请求就抛 InsecureEndpointError。 */
+export function assertSecureEndpoint(url: string): void {
+  const problem = checkSecureEndpoint(url)
+  if (problem) throw new InsecureEndpointError(problem, url)
+}
+
+type HttpInit = NonNullable<Parameters<typeof fetch>[1]>
+
+/**
+ * 带 PUSH_KEY 的请求只能从这里发:先检查地址,再加 Bearer 头。
+ * 地址不过关时抛 InsecureEndpointError,**请求不会发出**。
+ */
+async function authedFetch(
+  url: string,
+  pushKey: string,
+  init: HttpInit = {},
+): Promise<Response> {
+  assertSecureEndpoint(url)
+  return fetch(url, {
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      authorization: `Bearer ${pushKey}`,
+    },
+  })
+}
+
+/**
+ * 设置页保存推送地址时用:输入为空或通过检查就存输入;不通过就存上一次的地址,
+ * 并返回原因给界面提示。只决定 pushUrl,其它字段照常保存。
+ */
+export function pushUrlForSave(
+  input: string,
+  lastSaved: string,
+): { pushUrl: string; problem: EndpointProblem | null } {
+  const v = input.trim()
+  if (!v) return { pushUrl: '', problem: null }
+  const problem = checkSecureEndpoint(v)
+  return problem ? { pushUrl: lastSaved, problem } : { pushUrl: v, problem: null }
+}
+
 // ---------------------------------------------------------------- 选点
 
 /**
@@ -997,12 +1080,9 @@ export async function pushRows(
 
   say(`推送 ${uris.length - 1} 个节点…`)
   try {
-    const resp = await fetch(settings.pushUrl, {
+    const resp = await authedFetch(settings.pushUrl, settings.pushKey, {
       method: 'POST',
-      headers: {
-        authorization: `Bearer ${settings.pushKey}`,
-        'content-type': 'text/plain; charset=utf-8',
-      },
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
       body: utf8ToBase64(uris.join('\n') + '\n'),
       connectTimeout: 30000,
     })
@@ -1012,6 +1092,7 @@ export async function pushRows(
     }
     return { ...base, ok: true, pushed: uris.length - 1, message: `已推送 ${uris.length - 1} 个节点。` }
   } catch (e) {
+    if (e instanceof InsecureEndpointError) return { ...base, message: e.message }
     return { ...base, message: `推送出错: ${String(e)}` }
   }
 }
@@ -1041,10 +1122,7 @@ export interface RemotePool {
 export async function fetchRemotePool(settings: DenoPushSettings): Promise<RemotePool> {
   if (!settings.pushUrl || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
   const url = settings.pushUrl + (settings.pushUrl.includes('?') ? '&' : '?') + 'format=json'
-  const r = await fetch(url, {
-    headers: { authorization: `Bearer ${settings.pushKey}` },
-    connectTimeout: 20000,
-  })
+  const r = await authedFetch(url, settings.pushKey, { connectTimeout: 20000 })
   if (!r.ok) {
     // 405 基本可以确定是服务端还没部署带 GET 的那一版
     const hint = r.status === 405 ? '(服务端可能还没更新到支持 GET /push 的版本)' : ''
@@ -1150,10 +1228,7 @@ export function switchUrlOf(pushUrl: string): string | null {
 export async function getServiceState(settings: DenoPushSettings): Promise<ServiceState> {
   const url = switchUrlOf(settings.pushUrl)
   if (!url || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
-  const r = await fetch(url, {
-    headers: { authorization: `Bearer ${settings.pushKey}` },
-    connectTimeout: 15000,
-  })
+  const r = await authedFetch(url, settings.pushKey, { connectTimeout: 15000 })
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`)
   return (await r.json()) as ServiceState
 }
@@ -1164,12 +1239,9 @@ export async function setServiceState(
 ): Promise<ServiceState> {
   const url = switchUrlOf(settings.pushUrl)
   if (!url || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
-  const r = await fetch(url, {
+  const r = await authedFetch(url, settings.pushKey, {
     method: 'POST',
-    headers: {
-      authorization: `Bearer ${settings.pushKey}`,
-      'content-type': 'application/json',
-    },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ up }),
     connectTimeout: 15000,
   })
@@ -1204,6 +1276,7 @@ export interface PoolView {
 /**
  * 拉池列表失败的原因。界面按 code 选文案(有中英文),message 只给日志看。
  *   not_configured  推送地址或密钥没填
+ *   insecure        推送地址不是 https(本机 http 除外)或不是合法网址,没有发请求
  *   unauthorized    401,密钥不对
  *   no_database     503,服务端没配数据库
  *   outdated        返回 HTML / 404 / 不是预期的 JSON,服务端还没更新到带 /pools 的版本
@@ -1212,6 +1285,7 @@ export interface PoolView {
  */
 export type PoolsErrorCode =
   | 'not_configured'
+  | 'insecure'
   | 'unauthorized'
   | 'no_database'
   | 'outdated'
@@ -1249,11 +1323,9 @@ export async function fetchPools(settings: DenoPushSettings): Promise<PoolView[]
   }
   let r: Response
   try {
-    r = await fetch(url, {
-      headers: { authorization: `Bearer ${settings.pushKey}` },
-      connectTimeout: 15000,
-    })
+    r = await authedFetch(url, settings.pushKey, { connectTimeout: 15000 })
   } catch (e) {
+    if (e instanceof InsecureEndpointError) throw new PoolsError('insecure', e.message)
     throw new PoolsError('network', String(e))
   }
   const body = await r.text()
@@ -1324,6 +1396,11 @@ export async function pushToDeno(
 
   if (!settings.pushUrl || !settings.pushKey) {
     return { ...empty, message: '还没填推送地址和密钥,先去「设置」里配好。' }
+  }
+  // 地址不过关就别扫了 —— 扫完 pushRows 也会拒绝发送
+  const problem = checkSecureEndpoint(settings.pushUrl)
+  if (problem) {
+    return { ...empty, message: new InsecureEndpointError(problem, settings.pushUrl).message }
   }
 
   const scan = await scanNodes(onProgress)

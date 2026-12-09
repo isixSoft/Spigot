@@ -175,3 +175,22 @@ Issue #26。服务端接口以 nodes-sub `routes/pools.ts` 为准。
   (连它也没有则选列表第一个)。
 - 拉取失败只在卡片内显示,不影响扫描、推送、服务开关。
 - 只读:不发布、不改池;推送仍走原来的 `/push`。HTTPS 强化(B-2)、访问码(B-3)不在本项。
+
+---
+
+## B-2 — 带 PUSH_KEY 的请求只发到 HTTPS
+
+Issue #27。只改客户端,不改请求内容和服务端。
+
+- 所有带 `Authorization: Bearer <PUSH_KEY>` 的请求(`/push` 的 POST 和 GET、`/switch`、`/pools`、以后的 `/free/*`、publish)
+  都经过 `services/deno-push.ts` 里的 `authedFetch`,它在发请求前调用 `assertSecureEndpoint(url)`。
+  新增带密钥的请求一律走 `authedFetch`,不要直接 `fetch` 加 `authorization` 头。
+- 判定(`checkSecureEndpoint`):
+  - `https://` → 通过;
+  - `http://` 只在主机名是 `localhost`、`127.0.0.1`、`[::1]` 时通过(本地调试),其它 http 地址 → `insecure`;
+  - 其它协议 → `insecure`;解析不了的 URL → `invalid`。
+- 被拒时**不发请求**,抛 `InsecureEndpointError`(`reason` 为 `insecure` / `invalid`):
+  `pushRows` / `pushToDeno` 返回失败报告,`fetchRemotePool` / `getServiceState` / `setServiceState` 抛错,
+  `fetchPools` 抛 `PoolsError('insecure')`,池卡片显示中英文提示。
+- 设置页保存推送地址时同样校验:非空且不通过时显示提示,推送地址**不写入**设置文件(保留上一次保存的地址),
+  其它字段照常保存。逻辑在 `pushUrlForSave(input, lastSaved)`。

@@ -273,6 +273,10 @@
           }
         }
       }
+    },
+    "denoPush": {
+      "pushUrlInsecure": "The push URL must start with https://, otherwise the key would be sent in plain text. For local testing you can use http://localhost, http://127.0.0.1 or http://[::1]. This address was not saved.",
+      "pushUrlInvalid": "This is not a valid URL. It was not saved."
     }
   },
   "modals": {
