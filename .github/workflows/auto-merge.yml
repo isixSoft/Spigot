@@ -1,0 +1,87 @@
+# 自动合并,两件事:
+#
+# 1. PR 一打开(非草稿、claude/* 或 opencode/* 分支),就给它开启 auto-merge(squash)。
+#    之后只要必需检查全绿,GitHub 自己会合并,不用人点。
+#
+# 2. main 每次有新提交,把所有开了 auto-merge、但已经落后于 main 的 PR 更新到最新 main。
+#    main 的规则要求"合并前分支必须是最新的",所以每个 PR 都是在包含前面所有改动的基础上
+#    重新跑过 CI 才合进去的 —— 先合 A 再合 B,B 一定是和 A 一起测过的。
+#    更新时有冲突,就请 OpenCode 来解决(计入 3 次自动修复上限)。
+#
+# 用 BOT_TOKEN(个人令牌)而不用 GITHUB_TOKEN:GITHUB_TOKEN 做的合并 / 推送不会触发
+# 其他工作流,那样 PR 更新后 CI 不会重跑,合进 main 后 build.yml 也不会构建。
+
+name: 自动合并
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enable:
+    name: 开启 auto-merge
+    if: |
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (startsWith(github.event.pull_request.head.ref, 'claude/') || startsWith(github.event.pull_request.head.ref, 'opencode/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.BOT_TOKEN }}
+          script: |
+            const pr = context.payload.pull_request;
+            await github.graphql(
+              `mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }`,
+              { id: pr.node_id },
+            );
+            core.info(`PR #${pr.number} 已开启 auto-merge(squash)`);
+
+  update:
+    name: 更新落后的 PR
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: update-prs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/github-script@v8
+        with:
+          github-token: ${{ secrets.BOT_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const req = require(`${process.env.GITHUB_WORKSPACE}/.github/scripts/request-autofix.cjs`);
+            const prs = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: 'main', per_page: 100 });
+            for (const p of prs) {
+              if (!p.auto_merge || p.head.repo?.full_name !== `${owner}/${repo}`) continue;
+              // mergeable_state 是 GitHub 异步算的,刚推完 main 可能还是 unknown,等一下再取
+              let pr;
+              for (let i = 0; i < 5; i++) {
+                ({ data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: p.number }));
+                if (pr.mergeable_state !== 'unknown') break;
+                await new Promise((r) => setTimeout(r, 3000));
+              }
+              core.info(`#${p.number} mergeable_state=${pr.mergeable_state}`);
+              if (pr.mergeable_state === 'behind') {
+                try {
+                  await github.rest.pulls.updateBranch({ owner, repo, pull_number: p.number, expected_head_sha: pr.head.sha });
+                  core.info(`#${p.number} 已更新到最新 main`);
+                } catch (e) {
+                  core.warning(`#${p.number} 更新失败:${e.message}`);
+                }
+              } else if (pr.mergeable_state === 'dirty') {
+                await req({ github, context, core }, { reason: 'conflict', prNumber: p.number });
+              }
+            }
