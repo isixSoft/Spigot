@@ -766,7 +766,7 @@ type HttpInit = NonNullable<Parameters<typeof fetch>[1]>
  * 带 PUSH_KEY 的请求只能从这里发:先检查地址,再加 Bearer 头。
  * 地址不过关时抛 InsecureEndpointError,**请求不会发出**。
  */
-async function authedFetch(
+export async function authedFetch(
   url: string,
   pushKey: string,
   init: HttpInit = {},
@@ -1312,7 +1312,7 @@ export function poolsUrlOf(pushUrl: string): string | null {
   }
 }
 
-function looksHtml(contentType: string, body: string): boolean {
+export function looksHtml(contentType: string, body: string): boolean {
   return /html/i.test(contentType) || /^\s*</.test(body)
 }
 
