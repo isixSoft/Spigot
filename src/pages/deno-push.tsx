@@ -6,6 +6,7 @@
  *   1. 服务开关   订阅服务现在开着还是关着,一键切
  *   2. 工具条     扫描 / 过滤 / 选中多少 / 推送
  *   3. 节点表     内核当前加载的全部节点,连推不了的也列出来
+ * 服务开关下面还有一张「订阅池」卡片(components/deno-push/pool-selector.tsx,只读)。
  *
  * **推不了的节点也显示**,只是行是灰的、勾选框禁用。看得见"这个节点为什么没被推"
  * (延迟没测、GeoIP 不是美国、缺字段转不出链接)比它默默消失有用得多 ——
@@ -38,6 +39,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 
 import { BasePage } from '@/components/base'
 import NodeTable from '@/components/deno-push/node-table'
+import PoolSelector from '@/components/deno-push/pool-selector'
 import {
   carryOverReach,
   DEFAULT_SETTINGS,
@@ -338,6 +340,9 @@ const DenoPushPage = () => {
           {svc?.up ? '关闭服务' : '开启服务'}
         </Button>
       </Card>
+
+      {/* ---- 订阅池(只读,P-009a)。拉取失败只在这张卡片里显示,不影响下面 ---- */}
+      <PoolSelector settings={settings} />
 
       {/* ---- 工具条 ---- */}
       <Card sx={{ p: 2, mb: 1.5 }}>

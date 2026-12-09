@@ -49,6 +49,37 @@
       "applying": "Applying your system proxy change…",
       "tunTitle": "TUN mode needs the system service",
       "tunMessage": "TUN mode needs the Clash Verge system service to take over network traffic. Once it is installed, TUN mode will be turned on for you."
+    },
+    "denoPushPools": {
+      "title": "Subscription pools",
+      "hint": "Read-only: lists the pools on the server and remembers the one you pick. Pushing still uses \"Push selected\" as before and never changes any pool.",
+      "refresh": "Refresh pools",
+      "loading": "Loading pools…",
+      "empty": "There are no pools on the server yet.",
+      "selected": "Selected: {{name}} ({{id}})",
+      "fallback": "The previously selected pool \"{{id}}\" no longer exists; switched back to {{fallback}}.",
+      "saveFailed": "Could not remember the selected pool: {{error}}",
+      "yes": "Yes",
+      "no": "No",
+      "columns": {
+        "name": "Name",
+        "id": "ID",
+        "role": "Role",
+        "priority": "Priority",
+        "nodeCount": "Nodes",
+        "enabled": "Enabled",
+        "subscribeEnabled": "Subscribe open",
+        "updatedAt": "Updated"
+      },
+      "errors": {
+        "not_configured": "Push URL and key are not configured yet.",
+        "unauthorized": "Wrong key (401). Check the push key in Settings.",
+        "no_database": "The server has no database configured (503); pools are unavailable.",
+        "outdated": "The server is outdated: it does not support /pools yet. Deploy the new subscription service first.",
+        "http": "Failed to load pools: {{detail}}",
+        "network": "Cannot reach the server: {{detail}}"
+      },
+      "failedNote": "Failing to load pools does not affect scanning and pushing below."
     }
   },
   "feedback": {

@@ -70,7 +70,15 @@ export interface DenoPushSettings {
   minKeep: number
   /** 严格模式:GeoIP 确认是美国才要;查不到也算不通过 */
   geoipStrict: boolean
+  /**
+   * Deno Push 页上选中的池(P-009a)。只是界面记忆,不是密钥。
+   * 服务端没有这个池时,界面回到 DEFAULT_POOL_ID,见 resolvePoolId。
+   */
+  poolId: string
 }
+
+/** 服务端默认池里的付费主池。没有记忆、或记忆的池不存在时选它。 */
+export const DEFAULT_POOL_ID = 'paid-primary'
 
 export const DEFAULT_SETTINGS: DenoPushSettings = {
   pushUrl: '',
@@ -79,6 +87,7 @@ export const DEFAULT_SETTINGS: DenoPushSettings = {
   maxDelay: 800,
   minKeep: 10,
   geoipStrict: true,
+  poolId: DEFAULT_POOL_ID,
 }
 
 /**
@@ -1167,6 +1176,130 @@ export async function setServiceState(
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`)
   return (await r.json()) as ServiceState
 }
+// ---------------------------------------------------------------- 多池列表(P-009a,只读)
+//
+// 对应 nodes-sub 的 routes/pools.ts:`GET /pools`,鉴权同 /push(Bearer PUSH_KEY)。
+// 地址同 /switch 的做法从 pushUrl 推出,不让用户另填。
+//
+// 返回结构 `{ pools: PoolView[] }`,字段是服务端 toPoolView 的白名单。
+// 401 = 密钥不对;503 = 服务端没配 DATABASE_URL;
+// 拿到 HTML(或 404 / 不是 JSON)= 服务端还是没有 /pools 的旧版本。
+
+/** 服务端 toPoolView 的字段。不含任何密钥。 */
+export interface PoolView {
+  id: string
+  name: string
+  kind: string
+  role: string
+  priority: number
+  enabled: boolean
+  subscribeEnabled: boolean
+  publishMode: string
+  filterInclude: string[]
+  filterExclude: string[]
+  nodeCount: number
+  updatedAt: string
+}
+
+/**
+ * 拉池列表失败的原因。界面按 code 选文案(有中英文),message 只给日志看。
+ *   not_configured  推送地址或密钥没填
+ *   unauthorized    401,密钥不对
+ *   no_database     503,服务端没配数据库
+ *   outdated        返回 HTML / 404 / 不是预期的 JSON,服务端还没更新到带 /pools 的版本
+ *   http            其它 HTTP 错误
+ *   network         连不上
+ */
+export type PoolsErrorCode =
+  | 'not_configured'
+  | 'unauthorized'
+  | 'no_database'
+  | 'outdated'
+  | 'http'
+  | 'network'
+
+export class PoolsError extends Error {
+  readonly code: PoolsErrorCode
+  readonly status?: number
+  constructor(code: PoolsErrorCode, message: string, status?: number) {
+    super(message)
+    this.name = 'PoolsError'
+    this.code = code
+    this.status = status
+  }
+}
+
+/** 从 pushUrl 推出 /pools 的地址。pushUrl 没填或不是合法 URL 就返回 null。 */
+export function poolsUrlOf(pushUrl: string): string | null {
+  try {
+    return new URL('/pools', pushUrl).toString()
+  } catch {
+    return null
+  }
+}
+
+function looksHtml(contentType: string, body: string): boolean {
+  return /html/i.test(contentType) || /^\s*</.test(body)
+}
+
+export async function fetchPools(settings: DenoPushSettings): Promise<PoolView[]> {
+  const url = poolsUrlOf(settings.pushUrl)
+  if (!url || !settings.pushKey) {
+    throw new PoolsError('not_configured', '还没配好推送地址和密钥')
+  }
+  let r: Response
+  try {
+    r = await fetch(url, {
+      headers: { authorization: `Bearer ${settings.pushKey}` },
+      connectTimeout: 15000,
+    })
+  } catch (e) {
+    throw new PoolsError('network', String(e))
+  }
+  const body = await r.text()
+  const ct = r.headers.get('content-type') ?? ''
+  if (r.status === 401) throw new PoolsError('unauthorized', 'HTTP 401', 401)
+  if (r.status === 503) {
+    throw new PoolsError('no_database', `HTTP 503: ${body.slice(0, 120)}`, 503)
+  }
+  if (looksHtml(ct, body) || r.status === 404) {
+    throw new PoolsError('outdated', `HTTP ${r.status}: ${body.slice(0, 120)}`, r.status)
+  }
+  if (!r.ok) {
+    throw new PoolsError('http', `HTTP ${r.status}: ${body.slice(0, 120)}`, r.status)
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(body)
+  } catch {
+    throw new PoolsError('outdated', `不是 JSON: ${body.slice(0, 120)}`, r.status)
+  }
+  const pools = (data as { pools?: unknown } | null)?.pools
+  if (!Array.isArray(pools)) {
+    throw new PoolsError('outdated', `缺少 pools 数组: ${body.slice(0, 120)}`, r.status)
+  }
+  return pools as PoolView[]
+}
+
+/**
+ * 决定界面上选中哪个池:记忆的池还在就用它;不在就回到 DEFAULT_POOL_ID;
+ * 连默认池都没有(服务端改过池)就选列表里第一个。列表为空返回 DEFAULT_POOL_ID。
+ */
+export function resolvePoolId(pools: PoolView[], saved: string | undefined): string {
+  if (saved && pools.some((p) => p.id === saved)) return saved
+  if (pools.length === 0 || pools.some((p) => p.id === DEFAULT_POOL_ID)) return DEFAULT_POOL_ID
+  return pools[0].id
+}
+
+/**
+ * 只把 poolId 写回设置文件。先重新读一遍再合并,不拿页面手上那份 —— 那份可能是
+ * 进页面时读的旧值,整份写回去会盖掉设置页之后改过的地址/密钥。
+ */
+export async function savePoolId(poolId: string): Promise<void> {
+  const cur = await loadSettings()
+  await saveSettings({ ...cur, poolId })
+}
+
 
 // ---------------------------------------------------------------- 主流程
 

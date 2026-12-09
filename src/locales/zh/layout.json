@@ -49,6 +49,37 @@
       "applying": "正在重新应用系统代理……",
       "tunTitle": "TUN 模式需要系统服务",
       "tunMessage": "TUN 模式需要 Clash Verge 系统服务才能接管网络流量。安装完成后会自动为你开启 TUN 模式。"
+    },
+    "denoPushPools": {
+      "title": "订阅池",
+      "hint": "只读:这里只看服务器上有哪些池、选一个记住。推送仍然走原来的「推送选中」,不会改动任何池。",
+      "refresh": "刷新池列表",
+      "loading": "正在读取池列表…",
+      "empty": "服务器上还没有任何池。",
+      "selected": "当前选中:{{name}}({{id}})",
+      "fallback": "上次选的池「{{id}}」已不存在,已回到 {{fallback}}。",
+      "saveFailed": "选中的池没能记住:{{error}}",
+      "yes": "是",
+      "no": "否",
+      "columns": {
+        "name": "名称",
+        "id": "ID",
+        "role": "角色",
+        "priority": "优先级",
+        "nodeCount": "节点数",
+        "enabled": "启用",
+        "subscribeEnabled": "订阅开放",
+        "updatedAt": "更新时间"
+      },
+      "errors": {
+        "not_configured": "还没配好推送地址和密钥。",
+        "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
+        "no_database": "服务端没配数据库(503),池列表不可用。",
+        "outdated": "服务端没更新:还不支持 /pools,请先部署新版订阅服务。",
+        "http": "读取池列表失败:{{detail}}",
+        "network": "连不上服务器:{{detail}}"
+      },
+      "failedNote": "池列表读取失败不影响下面的扫描和推送。"
     }
   },
   "feedback": {
