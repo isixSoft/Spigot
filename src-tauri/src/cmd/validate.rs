@@ -3,8 +3,8 @@ use crate::core::{
     handle,
     validate::{CoreConfigValidator, ValidationErrorKind, ValidationOutcome},
 };
-use clash_verge_logging::{Type, logging};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValidationNoticeTarget {

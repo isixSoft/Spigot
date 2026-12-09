@@ -16,8 +16,8 @@ use crate::{
     },
 };
 use anyhow::{Result, ensure};
-use clash_verge_logging::{Type, logging};
 use clash_verge_service_ipc::{MacosProxyConfig, OwnerSessionProof, ProxyApplyOutcome};
+use spigot_logging::{Type, logging};
 use std::{
     future::Future,
     sync::atomic::{AtomicU64, Ordering},

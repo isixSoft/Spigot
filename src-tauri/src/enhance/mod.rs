@@ -20,9 +20,9 @@ use crate::{
     utils::tmpl,
 };
 use anyhow::{Context as _, Result};
-use clash_verge_logging::{Type, logging};
 use serde_yaml_ng::{Mapping, Value};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::collections::{HashMap, HashSet};
 use tokio::fs;
 

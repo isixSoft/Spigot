@@ -2,8 +2,8 @@ use crate::{
     cmd::{CmdResult, StringifyErr as _},
     utils::dirs::{self, PathBufExec as _},
 };
-use clash_verge_logging::{Type, logging};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::path::{Component, Path, PathBuf};
 use tokio::fs;
 use tokio::io::AsyncWriteExt as _;

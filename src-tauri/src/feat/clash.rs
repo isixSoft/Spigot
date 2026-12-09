@@ -6,10 +6,10 @@ use crate::{
     utils,
 };
 use bytes::BytesMut;
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::Lazy;
 use serde_yaml_ng::{Mapping, Value};
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::sync::Arc;
 
 #[allow(clippy::expect_used)]

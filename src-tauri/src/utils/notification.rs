@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use crate::{core::handle, utils::window_manager::WindowState};
-use clash_verge_i18n;
+use spigot_i18n;
 use tauri_plugin_notification::NotificationExt as _;
 
 pub enum NotificationEvent<'a> {
@@ -38,67 +38,67 @@ fn notify(title: Cow<'_, str>, body: Cow<'_, str>) {
 pub async fn notify_event<'a>(event: NotificationEvent<'a>) {
     match event {
         NotificationEvent::DashboardToggled => {
-            let title = clash_verge_i18n::t!("notifications.dashboardToggled.title");
-            let body = clash_verge_i18n::t!("notifications.dashboardToggled.body");
+            let title = spigot_i18n::t!("notifications.dashboardToggled.title");
+            let body = spigot_i18n::t!("notifications.dashboardToggled.body");
             notify(title, body);
         }
         NotificationEvent::ClashModeChanged { mode } => {
-            let title = clash_verge_i18n::t!("notifications.clashModeChanged.title");
-            let body = clash_verge_i18n::t!("notifications.clashModeChanged.body")
+            let title = spigot_i18n::t!("notifications.clashModeChanged.title");
+            let body = spigot_i18n::t!("notifications.clashModeChanged.body")
                 .replace("{mode}", mode)
                 .into();
             notify(title, body);
         }
         NotificationEvent::SystemProxyToggled(enabled) => {
-            let title = clash_verge_i18n::t!("notifications.systemProxyToggled.title");
+            let title = spigot_i18n::t!("notifications.systemProxyToggled.title");
             let key = if enabled {
                 "notifications.systemProxyToggled.on"
             } else {
                 "notifications.systemProxyToggled.off"
             };
 
-            let body = clash_verge_i18n::t!(key);
+            let body = spigot_i18n::t!(key);
             notify(title, body);
         }
         NotificationEvent::SystemProxyFailed => {
-            let title = clash_verge_i18n::t!("notifications.systemProxyFailed.title");
-            let body = clash_verge_i18n::t!("notifications.systemProxyFailed.body");
+            let title = spigot_i18n::t!("notifications.systemProxyFailed.title");
+            let body = spigot_i18n::t!("notifications.systemProxyFailed.body");
             notify(title, body);
         }
         NotificationEvent::SystemProxyGuardStopped => {
-            let title = clash_verge_i18n::t!("notifications.systemProxyGuardStopped.title");
-            let body = clash_verge_i18n::t!("notifications.systemProxyGuardStopped.body");
+            let title = spigot_i18n::t!("notifications.systemProxyGuardStopped.title");
+            let body = spigot_i18n::t!("notifications.systemProxyGuardStopped.body");
             notify(title, body);
         }
         NotificationEvent::TunModeToggled(enabled) => {
-            let title = clash_verge_i18n::t!("notifications.tunModeToggled.title");
+            let title = spigot_i18n::t!("notifications.tunModeToggled.title");
             let key = if enabled {
                 "notifications.tunModeToggled.on"
             } else {
                 "notifications.tunModeToggled.off"
             };
-            let body = clash_verge_i18n::t!(key);
+            let body = spigot_i18n::t!(key);
             notify(title, body);
         }
         NotificationEvent::LightweightModeEntered => {
-            let title = clash_verge_i18n::t!("notifications.lightweightModeEntered.title");
-            let body = clash_verge_i18n::t!("notifications.lightweightModeEntered.body");
+            let title = spigot_i18n::t!("notifications.lightweightModeEntered.title");
+            let body = spigot_i18n::t!("notifications.lightweightModeEntered.body");
             notify(title, body);
         }
         NotificationEvent::ProfilesReactivated => {
-            let title = clash_verge_i18n::t!("notifications.profilesReactivated.title");
-            let body = clash_verge_i18n::t!("notifications.profilesReactivated.body");
+            let title = spigot_i18n::t!("notifications.profilesReactivated.title");
+            let body = spigot_i18n::t!("notifications.profilesReactivated.body");
             notify(title, body);
         }
         NotificationEvent::AppQuit => {
-            let title = clash_verge_i18n::t!("notifications.appQuit.title");
-            let body = clash_verge_i18n::t!("notifications.appQuit.body");
+            let title = spigot_i18n::t!("notifications.appQuit.title");
+            let body = spigot_i18n::t!("notifications.appQuit.body");
             notify(title, body);
         }
         #[cfg(target_os = "macos")]
         NotificationEvent::AppHidden => {
-            let title = clash_verge_i18n::t!("notifications.appHidden.title");
-            let body = clash_verge_i18n::t!("notifications.appHidden.body");
+            let title = spigot_i18n::t!("notifications.appHidden.title");
+            let body = spigot_i18n::t!("notifications.appHidden.body");
             notify(title, body);
         }
     }

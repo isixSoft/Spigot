@@ -1,7 +1,7 @@
 use anyhow::{Context as _, Result, bail};
-use clash_verge_logging::{Type, logging};
 use clash_verge_service_ipc::{RemoteProvider, RuntimeAsset, RuntimeBundle};
 use serde_yaml_ng::Value;
+use spigot_logging::{Type, logging};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
 

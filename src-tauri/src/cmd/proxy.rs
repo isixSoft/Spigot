@@ -9,8 +9,8 @@ use crate::{
     },
     process::AsyncHandler,
 };
-use clash_verge_logging::{Type, logging};
 use serde_yaml_ng::Mapping;
+use spigot_logging::{Type, logging};
 use std::{
     collections::HashSet,
     sync::atomic::{AtomicBool, Ordering},

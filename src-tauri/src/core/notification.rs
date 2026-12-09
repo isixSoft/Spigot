@@ -1,8 +1,8 @@
-use clash_verge_logging::{Type, logging};
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
 use serde_json::json;
 use smartstring::alias::String;
+use spigot_logging::{Type, logging};
 use std::{
     collections::HashMap,
     future::Future,

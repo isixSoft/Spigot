@@ -11,7 +11,7 @@ use crate::{
 };
 use anyhow::Result;
 use chrono::{Local, TimeZone as _};
-use clash_verge_logging::Type;
+use spigot_logging::Type;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use std::path::Path;
 use std::{path::PathBuf, str::FromStr as _};

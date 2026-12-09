@@ -3,10 +3,10 @@ use crate::process::AsyncHandler;
 use super::field::{use_lowercase, use_lowercase_owned};
 use anyhow::{Error, Result};
 use boa_engine::{Context, JsString, JsValue, Source, native_function::NativeFunction};
-use clash_verge_logging::{Type, logging_error};
 use parking_lot::Mutex;
 use serde_yaml_ng::Mapping;
 use smartstring::alias::String;
+use spigot_logging::{Type, logging_error};
 use std::sync::Arc;
 
 const MAX_OUTPUTS: usize = 1000;
