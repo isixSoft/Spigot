@@ -26,6 +26,7 @@ import { useTranslation } from 'react-i18next'
 import {
   type DenoPushSettings,
   type NodeRow,
+  publishConfirmOf,
   publishToPool,
   PublishError,
   type PublishMode,
@@ -81,19 +82,8 @@ const PoolPublish = ({ settings, pool, rows, disabled, onPublished }: Props) => 
 
   const publish = async () => {
     if (busy || !pool || nodes.length === 0) return
-    if (
-      mode === 'replace' &&
-      !confirm(
-        t(`${P}.confirmReplace`, {
-          name: pool.name,
-          id: pool.id,
-          existing: pool.nodeCount,
-          count: nodes.length,
-        }),
-      )
-    ) {
-      return
-    }
+    const ask = publishConfirmOf(mode, pool, nodes.length)
+    if (ask && !confirm(t(`${P}.confirmReplace`, ask))) return
     setBusy(true)
     setResult(null)
     setError(null)

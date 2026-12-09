@@ -1464,6 +1464,19 @@ export function parsePublishResult(data: unknown, fallback: { poolId: string; mo
   }
 }
 
+/**
+ * 发布前要不要二次确认、确认框里写什么。replace 要确认(返回确认框参数,existing 取池列表的
+ * nodeCount);append 不确认,返回 null。
+ */
+export function publishConfirmOf(
+  mode: PublishMode,
+  pool: Pick<PoolView, 'id' | 'name' | 'nodeCount'>,
+  count: number,
+): { name: string; id: string; existing: number; count: number } | null {
+  if (mode !== 'replace') return null
+  return { name: pool.name, id: pool.id, existing: pool.nodeCount, count }
+}
+
 /** 本批的 batchTag:服务端只截 200 字,这里固定格式便于在后台按批次查。 */
 export function makeBatchTag(now: Date = new Date()): string {
   return `spigot-${now.toISOString()}`

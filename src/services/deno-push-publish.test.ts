@@ -13,6 +13,7 @@ import {
   makeBatchTag,
   type NodeRow,
   parsePublishResult,
+  publishConfirmOf,
   publishToPool,
   PublishError,
   publishUrlOf,
@@ -250,5 +251,22 @@ describe('makeBatchTag', () => {
     expect(makeBatchTag(new Date('2026-12-09T01:02:03.000Z'))).toBe(
       'spigot-2026-12-09T01:02:03.000Z',
     )
+  })
+})
+
+describe('publishConfirmOf', () => {
+  const pool = { id: 'paid-primary', name: '付费主池', nodeCount: 42 }
+
+  it('replace 要二次确认,带现有条数(nodeCount)和将发布条数', () => {
+    expect(publishConfirmOf('replace', pool, 7)).toEqual({
+      name: '付费主池',
+      id: 'paid-primary',
+      existing: 42,
+      count: 7,
+    })
+  })
+
+  it('append 不确认', () => {
+    expect(publishConfirmOf('append', pool, 7)).toBeNull()
   })
 })
