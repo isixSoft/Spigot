@@ -10,7 +10,8 @@
         "logs": "Logs",
         "unlock": "Test",
         "settings": "Settings",
-        "denoPush": "Deno Push"
+        "denoPush": "Deno Push",
+        "freePool": "Free Pool"
       },
       "menu": {
         "reorderMode": "Menu reorder mode",
@@ -114,6 +115,68 @@
     "errors": {
       "restartCoreStopFailed": "The core could not be stopped safely, so the restart was cancelled",
       "quitCoreStopFailed": "The core could not be stopped safely, so quitting was cancelled"
+    }
+  },
+  "freePool": {
+    "title": "Free Pool",
+    "refresh": "Refresh",
+    "readOnlyHint": "Read-only view of the free node pool collected by the subscription server. Nodes here are NOT tested.",
+    "health": {
+      "title": "Harvest health",
+      "ok": "Harvest OK",
+      "degraded": "Harvest has problems",
+      "overdue": "Scheduled harvest may have stopped",
+      "never": "Never harvested",
+      "lastRun": "Last run: {{time}} ({{hours}} h ago)",
+      "lastRunNever": "No harvest run recorded yet",
+      "missing": "Enabled but missing in last round: {{list}}"
+    },
+    "round": {
+      "source": "Source",
+      "result": "Result",
+      "parsed": "Parsed",
+      "kept": "Kept",
+      "error": "Error",
+      "ok": "OK",
+      "failed": "Failed",
+      "empty": "No records in the last round"
+    },
+    "summary": {
+      "total": "Pool total",
+      "creds": "Distinct credentials",
+      "byProto": "By protocol",
+      "listed": "Listed {{count}} (server keeps at most 3 per credential)"
+    },
+    "columns": {
+      "name": "Name",
+      "proto": "Protocol",
+      "server": "Server:Port",
+      "source": "Source",
+      "seenCount": "Seen",
+      "lastSeen": "Last seen"
+    },
+    "noName": "(no name)",
+    "filter": "Search name / server / source",
+    "allProtos": "All protocols",
+    "selected": "{{count}} selected",
+    "selectAll": "Select all shown",
+    "clearSelection": "Clear selection",
+    "copyAll": "Copy all links",
+    "copySelected": "Copy selected links",
+    "copied": "Copied {{count}} share links",
+    "copyFailed": "Copy failed: {{error}}",
+    "emptyList": "The pool is empty",
+    "statusUnavailable": "Harvest status unavailable",
+    "poolUnavailable": "Node list unavailable",
+    "errors": {
+      "noConfig": "Push URL and PUSH_KEY are not configured yet. Fill them in Settings → Deno Push.",
+      "unauthorized": "The server rejected the key (401). Check that PUSH_KEY in Settings → Deno Push matches the server.",
+      "notDeployed": "The server does not have this endpoint yet (404 or an HTML page was returned). Update the subscription server first.",
+      "noStorage": "The server has no storage for the free pool (DATABASE_URL is not configured).",
+      "network": "Cannot reach the server. Check your network connection and the push URL.",
+      "http": "The server returned an error.",
+      "unknown": "Unexpected error.",
+      "detail": "Details: {{detail}}"
     }
   }
 }

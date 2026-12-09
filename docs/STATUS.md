@@ -17,6 +17,7 @@
 | #27 | B-2 带 PUSH_KEY 的请求只发到 HTTPS(本机 http 例外) | Claude | PR 已开,待审查;依赖 PR 32、PR 36 先合 |
 | #28 | P-009c 访问码换配置(设置页 /config 客户端) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37 先合 |
 | #29 | P-010 付费节点发布到池(Deno Push 页「发布到池」,POST /pools/{poolId}/publish) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37、PR 39 先合 |
+| #20 | 免费池页面(只读) | Claude | PR 已开;等 nodes-sub PR 37 上线后 owner 在 Windows 构建产物里截图验收 |
 
 ## 已知问题
 
