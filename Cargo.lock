@@ -1101,148 +1101,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
-name = "clash-verge"
-version = "2.5.4"
-dependencies = [
- "aes-gcm",
- "anyhow",
- "arc-swap",
- "async-trait",
- "backon",
- "base64 0.23.1",
- "bitflags 2.13.1",
- "boa_engine",
- "bytes",
- "chrono",
- "clash-verge-draft",
- "clash-verge-i18n",
- "clash-verge-limiter",
- "clash-verge-logging",
- "clash-verge-media-unlock",
- "clash-verge-signal",
- "clash_verge_logger",
- "clash_verge_service_ipc",
- "compact_str",
- "console-subscriber",
- "criterion",
- "dark-light",
- "deelevate",
- "dunce",
- "flate2",
- "flexi_logger",
- "futures",
- "gethostname",
- "getrandom 0.4.3",
- "libc",
- "log",
- "nanoid",
- "network-interface",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "once_cell",
- "open",
- "parking_lot",
- "percent-encoding",
- "regex",
- "reqwest 0.13.4",
- "reqwest_dav",
- "rfd",
- "runas",
- "rustls",
- "scopeguard",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "smartstring",
- "socket2 0.6.5",
- "sysproxy",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-clash-verge-sysinfo",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-deep-link",
- "tauri-plugin-devtools",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-http",
- "tauri-plugin-mihomo",
- "tauri-plugin-notification",
- "tauri-plugin-process",
- "tauri-plugin-shell",
- "tauri-plugin-updater",
- "tauri-plugin-window-state",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tokio-util",
- "warp",
- "webpki-roots",
- "windows 0.62.2",
- "windows-service",
- "windows-sys 0.61.2",
- "winreg 0.56.0",
- "zip 8.6.0",
-]
-
-[[package]]
-name = "clash-verge-draft"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "criterion",
- "parking_lot",
- "tokio",
-]
-
-[[package]]
-name = "clash-verge-i18n"
-version = "0.1.0"
-dependencies = [
- "rust-i18n",
- "sys-locale",
-]
-
-[[package]]
-name = "clash-verge-limiter"
-version = "0.1.0"
-
-[[package]]
-name = "clash-verge-logging"
-version = "0.1.0"
-dependencies = [
- "compact_str",
- "flexi_logger",
- "log",
- "tokio",
-]
-
-[[package]]
-name = "clash-verge-media-unlock"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "clash-verge-logging",
- "log",
- "reqwest 0.13.4",
- "rust_iso3166",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "clash-verge-signal"
-version = "0.1.0"
-dependencies = [
- "clash-verge-logging",
- "log",
- "tokio",
-]
-
-[[package]]
 name = "clash_verge_logger"
 version = "0.2.2"
 source = "git+https://github.com/clash-verge-rev/clash-verge-logger#45adad7ae6dd76baa7457e3b111a0f1927998e22"
@@ -6825,6 +6683,148 @@ dependencies = [
 ]
 
 [[package]]
+name = "spigot"
+version = "1.0.0"
+dependencies = [
+ "aes-gcm",
+ "anyhow",
+ "arc-swap",
+ "async-trait",
+ "backon",
+ "base64 0.23.1",
+ "bitflags 2.13.1",
+ "boa_engine",
+ "bytes",
+ "chrono",
+ "clash_verge_logger",
+ "clash_verge_service_ipc",
+ "compact_str",
+ "console-subscriber",
+ "criterion",
+ "dark-light",
+ "deelevate",
+ "dunce",
+ "flate2",
+ "flexi_logger",
+ "futures",
+ "gethostname",
+ "getrandom 0.4.3",
+ "libc",
+ "log",
+ "nanoid",
+ "network-interface",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "once_cell",
+ "open",
+ "parking_lot",
+ "percent-encoding",
+ "regex",
+ "reqwest 0.13.4",
+ "reqwest_dav",
+ "rfd",
+ "runas",
+ "rustls",
+ "scopeguard",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "smartstring",
+ "socket2 0.6.5",
+ "spigot-draft",
+ "spigot-i18n",
+ "spigot-limiter",
+ "spigot-logging",
+ "spigot-media-unlock",
+ "spigot-signal",
+ "sysproxy",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-deep-link",
+ "tauri-plugin-devtools",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-http",
+ "tauri-plugin-mihomo",
+ "tauri-plugin-notification",
+ "tauri-plugin-process",
+ "tauri-plugin-shell",
+ "tauri-plugin-spigot-sysinfo",
+ "tauri-plugin-updater",
+ "tauri-plugin-window-state",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tokio-util",
+ "warp",
+ "webpki-roots",
+ "windows 0.62.2",
+ "windows-service",
+ "windows-sys 0.61.2",
+ "winreg 0.56.0",
+ "zip 8.6.0",
+]
+
+[[package]]
+name = "spigot-draft"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "criterion",
+ "parking_lot",
+ "tokio",
+]
+
+[[package]]
+name = "spigot-i18n"
+version = "0.1.0"
+dependencies = [
+ "rust-i18n",
+ "sys-locale",
+]
+
+[[package]]
+name = "spigot-limiter"
+version = "0.1.0"
+
+[[package]]
+name = "spigot-logging"
+version = "0.1.0"
+dependencies = [
+ "compact_str",
+ "flexi_logger",
+ "log",
+ "tokio",
+]
+
+[[package]]
+name = "spigot-media-unlock"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "log",
+ "reqwest 0.13.4",
+ "rust_iso3166",
+ "serde",
+ "serde_json",
+ "spigot-logging",
+ "tokio",
+]
+
+[[package]]
+name = "spigot-signal"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "spigot-logging",
+ "tokio",
+]
+
+[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7262,19 +7262,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tauri-plugin-clash-verge-sysinfo"
-version = "0.1.0"
-dependencies = [
- "deelevate",
- "libc",
- "parking_lot",
- "serde",
- "sysinfo",
- "tauri",
- "tauri-plugin-clipboard-manager",
-]
-
-[[package]]
 name = "tauri-plugin-clipboard-manager"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7491,6 +7478,19 @@ dependencies = [
  "tauri-plugin",
  "thiserror 2.0.20",
  "tokio",
+]
+
+[[package]]
+name = "tauri-plugin-spigot-sysinfo"
+version = "0.1.0"
+dependencies = [
+ "deelevate",
+ "libc",
+ "parking_lot",
+ "serde",
+ "sysinfo",
+ "tauri",
+ "tauri-plugin-clipboard-manager",
 ]
 
 [[package]]
