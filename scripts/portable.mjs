@@ -44,7 +44,7 @@ const require = createRequire(import.meta.url)
  */
 function findMainExe(releaseDir) {
   const tauriConf = require('../src-tauri/tauri.conf.json')
-  const cargoBin = 'clash-verge' // src-tauri/Cargo.toml 的 [package] name
+  const cargoBin = 'spigot' // src-tauri/Cargo.toml 的 [package] name
   const candidates = [`${tauriConf.productName}.exe`, `${cargoBin}.exe`]
 
   for (const name of candidates) {
