@@ -157,3 +157,21 @@ Agent takes **lowest ID not done**. T6 must not invent URLs.
 5. One item per hour max.
 
 **Do not enable until owner confirms.**
+
+---
+
+## P-009a — 多池列表与选择(Deno Push 页,只读)
+
+Issue #26。服务端接口以 nodes-sub `routes/pools.ts` 为准。
+
+- 地址:`GET <pushUrl 同源>/pools`(`poolsUrlOf`,写法同 `switchUrlOf`),`Authorization: Bearer <PUSH_KEY>`。
+- 成功:`{ "pools": PoolView[] }`,字段为服务端 `toPoolView` 白名单:
+  `id, name, kind, role, priority, enabled, subscribeEnabled, publishMode, filterInclude, filterExclude, nodeCount, updatedAt`。
+- 失败映射(`fetchPools` 抛 `PoolsError`,界面按 code 出中英文文案):
+  `401 → unauthorized`;`503 → no_database`(服务端没配 DATABASE_URL);
+  返回 HTML / 404 / 不是含 `pools` 数组的 JSON → `outdated`(服务端没更新);其它非 2xx → `http`;连不上 → `network`。
+- 界面:Deno Push 页「订阅池」卡片显示 name、id、role、priority、nodeCount、enabled、subscribeEnabled、updatedAt。
+  选中的 `poolId` 存在 `$APPDATA/spigot/settings.json`(非密钥),默认 `paid-primary`;记住的池不存在时回到 `paid-primary`
+  (连它也没有则选列表第一个)。
+- 拉取失败只在卡片内显示,不影响扫描、推送、服务开关。
+- 只读:不发布、不改池;推送仍走原来的 `/push`。HTTPS 强化(B-2)、访问码(B-3)不在本项。

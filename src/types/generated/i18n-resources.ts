@@ -194,6 +194,37 @@ export interface TranslationResources {
     }
     layout: {
       components: {
+        denoPushPools: {
+          columns: {
+            enabled: string
+            id: string
+            name: string
+            nodeCount: string
+            priority: string
+            role: string
+            subscribeEnabled: string
+            updatedAt: string
+          }
+          empty: string
+          errors: {
+            http: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            unauthorized: string
+          }
+          failedNote: string
+          fallback: string
+          hint: string
+          loading: string
+          no: string
+          refresh: string
+          saveFailed: string
+          selected: string
+          title: string
+          yes: string
+        }
         navigation: {
           menu: {
             collapseNavBar: string
