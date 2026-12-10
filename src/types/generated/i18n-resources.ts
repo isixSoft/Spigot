@@ -194,6 +194,98 @@ export interface TranslationResources {
     }
     layout: {
       components: {
+        denoPushFilter: {
+          errors: {
+            bad_request: string
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_pool: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            pool_not_found: string
+            too_long: string
+            too_many: string
+            unauthorized: string
+          }
+          exclude: string
+          excludePlaceholder: string
+          hint: string
+          include: string
+          includePlaceholder: string
+          keptInput: string
+          noPool: string
+          preview: string
+          previewOff: string
+          revert: string
+          save: string
+          saved: string
+          savedRules: string
+          target: string
+          title: string
+          unsavedRules: string
+        }
+        denoPushPools: {
+          columns: {
+            enabled: string
+            id: string
+            name: string
+            nodeCount: string
+            priority: string
+            role: string
+            subscribeEnabled: string
+            updatedAt: string
+          }
+          empty: string
+          errors: {
+            http: string
+            insecure: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            unauthorized: string
+          }
+          failedNote: string
+          fallback: string
+          hint: string
+          loading: string
+          no: string
+          refresh: string
+          saveFailed: string
+          selected: string
+          title: string
+          yes: string
+        }
+        denoPushPublish: {
+          confirmReplace: string
+          errors: {
+            bad_request: string
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_pool: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            pool_not_found: string
+            unauthorized: string
+          }
+          hint: string
+          mode: string
+          modes: {
+            append: string
+            replace: string
+          }
+          noPool: string
+          publish: string
+          result: string
+          target: string
+          title: string
+        }
         navigation: {
           menu: {
             collapseNavBar: string
@@ -739,6 +831,28 @@ export interface TranslationResources {
     }
     settings: {
       components: {
+        denoPush: {
+          configByCodeButton: string
+          configByCodeCode: string
+          configByCodeErrors: {
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_code: string
+            invalid_url: string
+            network: string
+            outdated: string
+            rate_limited: string
+            unauthorized: string
+            unavailable: string
+          }
+          configByCodeHint: string
+          configByCodeLabel: string
+          configByCodeService: string
+          configByCodeSuccess: string
+          pushUrlInsecure: string
+          pushUrlInvalid: string
+        }
         verge: {
           advanced: {
             actions: {
