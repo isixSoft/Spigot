@@ -6,8 +6,9 @@
  *   2. 列表   GET /free/pool?format=json 的节点(虚拟化,几千条不卡)
  *   3. 复制   全部 / 选中的分享链接,每行一条
  *   4. 发布   选中的节点发布到 free-published 池(#30,components/free-pool/free-publish.tsx)
+ *   5. 实测   「实测一轮」:拉池 → 探针测 → 上报 /free/verify(#57,components/free-pool/free-verify.tsx)
  *
- * 不实测、不改本机配置(实测和多池是下一版的事);发布不改变本地列表。
+ * 不改本机配置;实测用独立探针进程,发布和实测都不改变本地列表。
  * 服务地址和密钥复用 Deno Push 的设置(services/deno-push.ts 的 loadSettings),
  * 在设置页的「Deno Push」一节里填,这里不提供编辑。
  *
@@ -32,6 +33,7 @@ import { useTranslation } from 'react-i18next'
 
 import { BasePage } from '@/components/base'
 import FreePublish from '@/components/free-pool/free-publish'
+import FreeVerify from '@/components/free-pool/free-verify'
 import FreePoolTable from '@/components/free-pool/pool-table'
 import { loadSettings } from '@/services/deno-push'
 import {
@@ -351,6 +353,7 @@ const FreePoolPage = () => {
           </Box>
         )}
         {renderStatus()}
+        <FreeVerify />
         {renderPool()}
       </Box>
     </BasePage>

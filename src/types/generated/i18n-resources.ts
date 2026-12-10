@@ -413,6 +413,52 @@ export interface TranslationResources {
           total: string
         }
         title: string
+        verify: {
+          cancel: string
+          cancelled: string
+          emptyPool: string
+          errors: {
+            probe: {
+              PROBE_BUSY: string
+              PROBE_CANCELLED: string
+              PROBE_INVALID_INPUT: string
+              PROBE_NOT_READY: string
+              PROBE_SETUP_FAILED: string
+              PROBE_SPAWN_FAILED: string
+              unknown: string
+            }
+            report: {
+              badRequest: string
+              http: string
+              insecure: string
+              network: string
+              noConfig: string
+              noStorage: string
+              notDeployed: string
+              unauthorized: string
+            }
+            unknown: string
+          }
+          hint: string
+          limit: string
+          limitOption: string
+          median: string
+          medianNone: string
+          phases: {
+            fetching: string
+            probing: string
+            reporting: string
+          }
+          result: string
+          server: string
+          stage: {
+            fetch: string
+            probe: string
+            report: string
+          }
+          start: string
+          title: string
+        }
       }
     }
     logs: {
