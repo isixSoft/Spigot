@@ -1,11 +1,14 @@
 /**
  * #55 免费池实测纯逻辑:反解析(与 toShareUri 往返)、uriHash(与服务端 hashUri 同算法)、
  * postVerifyResults(mock HTTP)。测试数据只用合成节点:example.com、RFC 5737 地址、假 UUID。
+ * #56 探针命令的 invoke 封装(mock invoke)。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const http = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: http.fetch }));
+const tauri = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: tauri.invoke }));
 
 import {
   type ClashProxy,
@@ -23,8 +26,13 @@ import {
   parsePoolRows,
   parseShareUri,
   postVerifyResults,
+  probeRunning,
+  probeStop,
+  probeVerifyProxies,
   uriHashOf,
+  verifyWithProbe,
   VERIFY_BATCH_MAX,
+  type VerifyCandidate,
   type VerifyResult,
 } from "./free-verify";
 
@@ -495,5 +503,102 @@ describe("postVerifyResults", () => {
       received: VERIFY_BATCH_MAX,
     });
     expect(http.fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+// ---------------------------------------------------------------- 探针命令 invoke 封装(#56)
+
+describe("探针命令 invoke 封装", () => {
+  const P1 = {
+    name: checkName(H1),
+    type: "ss",
+    server: "192.0.2.1",
+    port: 8388,
+  } satisfies ClashProxy;
+  const P2 = {
+    name: checkName(H2),
+    type: "vless",
+    server: "192.0.2.2",
+    port: 443,
+  } satisfies ClashProxy;
+  const CANDS: VerifyCandidate[] = [
+    { uriHash: H1, proxy: P1 },
+    { uriHash: H2, proxy: P2 },
+  ];
+
+  beforeEach(() => {
+    tauri.invoke.mockReset();
+  });
+
+  it("probeVerifyProxies:命令名和参数(options 缺省传 null)", async () => {
+    tauri.invoke.mockResolvedValueOnce([]);
+    await probeVerifyProxies([P1]);
+    expect(tauri.invoke).toHaveBeenCalledWith("probe_verify_proxies", {
+      proxies: [P1],
+      options: null,
+    });
+
+    const opts = {
+      testUrl: "https://example.com/204",
+      timeoutMs: 3000,
+      concurrency: 4,
+    };
+    tauri.invoke.mockResolvedValueOnce([
+      { name: P1.name, ok: true, latencyMs: 9 },
+    ]);
+    await expect(probeVerifyProxies([P1], opts)).resolves.toEqual([
+      { name: P1.name, ok: true, latencyMs: 9 },
+    ]);
+    expect(tauri.invoke).toHaveBeenLastCalledWith("probe_verify_proxies", {
+      proxies: [P1],
+      options: opts,
+    });
+  });
+
+  it("probeStop / probeRunning:命令名", async () => {
+    tauri.invoke.mockResolvedValueOnce(undefined);
+    await probeStop();
+    expect(tauri.invoke).toHaveBeenLastCalledWith("probe_stop");
+    tauri.invoke.mockResolvedValueOnce(true);
+    await expect(probeRunning()).resolves.toBe(true);
+    expect(tauri.invoke).toHaveBeenLastCalledWith("probe_running");
+  });
+
+  it("verifyWithProbe:按节点名映射回 uriHash,未知名字丢弃", async () => {
+    tauri.invoke.mockResolvedValueOnce([
+      { name: P1.name, ok: true, latencyMs: 120 },
+      { name: P2.name, ok: false, err: "timeout" },
+      { name: "chk-ffffffffffff", ok: true, latencyMs: 1 },
+    ]);
+    await expect(verifyWithProbe(CANDS)).resolves.toEqual([
+      { uriHash: H1, ok: true, latencyMs: 120 },
+      { uriHash: H2, ok: false, err: "timeout" },
+    ]);
+    expect(tauri.invoke).toHaveBeenCalledWith("probe_verify_proxies", {
+      proxies: [P1, P2],
+      options: null,
+    });
+  });
+
+  it("verifyWithProbe:缺 latencyMs / err 时补 null / unknown", async () => {
+    tauri.invoke.mockResolvedValueOnce([
+      { name: P1.name, ok: true },
+      { name: P2.name, ok: false },
+    ]);
+    await expect(verifyWithProbe(CANDS)).resolves.toEqual([
+      { uriHash: H1, ok: true, latencyMs: null },
+      { uriHash: H2, ok: false, err: "unknown" },
+    ]);
+  });
+
+  it("verifyWithProbe:空数组不调用命令", async () => {
+    await expect(verifyWithProbe([])).resolves.toEqual([]);
+    expect(tauri.invoke).not.toHaveBeenCalled();
+  });
+
+  it("命令失败原样 reject(CommandFailure)", async () => {
+    const failure = { code: "PROBE_BUSY", detail: "已有一轮探针在跑" };
+    tauri.invoke.mockRejectedValueOnce(failure);
+    await expect(verifyWithProbe(CANDS)).rejects.toEqual(failure);
   });
 });
