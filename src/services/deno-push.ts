@@ -70,7 +70,15 @@ export interface DenoPushSettings {
   minKeep: number
   /** 严格模式:GeoIP 确认是美国才要;查不到也算不通过 */
   geoipStrict: boolean
+  /**
+   * Deno Push 页上选中的池(P-009a)。只是界面记忆,不是密钥。
+   * 服务端没有这个池时,界面回到 DEFAULT_POOL_ID,见 resolvePoolId。
+   */
+  poolId: string
 }
+
+/** 服务端默认池里的付费主池。没有记忆、或记忆的池不存在时选它。 */
+export const DEFAULT_POOL_ID = 'paid-primary'
 
 export const DEFAULT_SETTINGS: DenoPushSettings = {
   pushUrl: '',
@@ -79,6 +87,7 @@ export const DEFAULT_SETTINGS: DenoPushSettings = {
   maxDelay: 800,
   minKeep: 10,
   geoipStrict: true,
+  poolId: DEFAULT_POOL_ID,
 }
 
 /**
@@ -703,6 +712,89 @@ export function utf8ToBase64(s: string): string {
   return btoa(bin)
 }
 
+// ---------------------------------------------------------------- 带密钥请求的地址检查(B-2)
+//
+// PUSH_KEY 是服务端的管理密钥,走明文 http 等于把它发给沿途每一跳。所以**所有**带
+// `Authorization: Bearer <PUSH_KEY>` 的请求都只发到 https;只有本机回环地址
+// (localhost / 127.0.0.1 / [::1])的 http 例外,方便本地调试 Deno 服务。
+//
+// 检查只有这一份:带密钥的请求一律走 authedFetch,它先 assertSecureEndpoint 再发。
+// 以后加新接口(/free/*、publish …)也走 authedFetch,不要直接 fetch 加 authorization 头。
+
+/** http 也放行的本机回环主机名。URL.hostname 里的 IPv6 带方括号。 */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** insecure = 不是 https(且不是本机 http);invalid = 不是合法的 URL */
+export type EndpointProblem = 'insecure' | 'invalid'
+
+/** 地址能不能带密钥发请求。能就返回 null,不能返回原因。 */
+export function checkSecureEndpoint(url: string): EndpointProblem | null {
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return 'invalid'
+  }
+  if (u.protocol === 'https:') return null
+  if (u.protocol === 'http:' && LOOPBACK_HOSTS.has(u.hostname.toLowerCase())) return null
+  return 'insecure'
+}
+
+export class InsecureEndpointError extends Error {
+  readonly reason: EndpointProblem
+  constructor(reason: EndpointProblem, url: string) {
+    super(
+      reason === 'invalid'
+        ? `推送地址不是合法的网址,没有发请求: ${url}`
+        : '推送地址必须是 https://(本机调试可用 http://localhost),' +
+            `没有发请求,以免密钥明文外泄: ${url}`,
+    )
+    this.name = 'InsecureEndpointError'
+    this.reason = reason
+  }
+}
+
+/** 不能带密钥发请求就抛 InsecureEndpointError。 */
+export function assertSecureEndpoint(url: string): void {
+  const problem = checkSecureEndpoint(url)
+  if (problem) throw new InsecureEndpointError(problem, url)
+}
+
+type HttpInit = NonNullable<Parameters<typeof fetch>[1]>
+
+/**
+ * 带 PUSH_KEY 的请求只能从这里发:先检查地址,再加 Bearer 头。
+ * 地址不过关时抛 InsecureEndpointError,**请求不会发出**。
+ */
+export async function authedFetch(
+  url: string,
+  pushKey: string,
+  init: HttpInit = {},
+): Promise<Response> {
+  assertSecureEndpoint(url)
+  return fetch(url, {
+    ...init,
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      authorization: `Bearer ${pushKey}`,
+    },
+  })
+}
+
+/**
+ * 设置页保存推送地址时用:输入为空或通过检查就存输入;不通过就存上一次的地址,
+ * 并返回原因给界面提示。只决定 pushUrl,其它字段照常保存。
+ */
+export function pushUrlForSave(
+  input: string,
+  lastSaved: string,
+): { pushUrl: string; problem: EndpointProblem | null } {
+  const v = input.trim()
+  if (!v) return { pushUrl: '', problem: null }
+  const problem = checkSecureEndpoint(v)
+  return problem ? { pushUrl: lastSaved, problem } : { pushUrl: v, problem: null }
+}
+
 // ---------------------------------------------------------------- 选点
 
 /**
@@ -793,6 +885,14 @@ export interface NodeRow {
    */
   reach?: Record<string, number>
 }
+
+/**
+ * 这个节点推不推得了:转得出分享链接(有 uri)就推得了。
+ *
+ * 放在这儿而不是表格组件里:它是关于 NodeRow 的纯判断,页面和表格都要用;
+ * 组件文件里混着导出非组件的东西会让 React Fast Refresh 对整个文件失效。
+ */
+export const pushable = (r: NodeRow) => !!r.uri
 
 export interface ScanResult {
   rows: NodeRow[]
@@ -980,12 +1080,9 @@ export async function pushRows(
 
   say(`推送 ${uris.length - 1} 个节点…`)
   try {
-    const resp = await fetch(settings.pushUrl, {
+    const resp = await authedFetch(settings.pushUrl, settings.pushKey, {
       method: 'POST',
-      headers: {
-        authorization: `Bearer ${settings.pushKey}`,
-        'content-type': 'text/plain; charset=utf-8',
-      },
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
       body: utf8ToBase64(uris.join('\n') + '\n'),
       connectTimeout: 30000,
     })
@@ -995,6 +1092,7 @@ export async function pushRows(
     }
     return { ...base, ok: true, pushed: uris.length - 1, message: `已推送 ${uris.length - 1} 个节点。` }
   } catch (e) {
+    if (e instanceof InsecureEndpointError) return { ...base, message: e.message }
     return { ...base, message: `推送出错: ${String(e)}` }
   }
 }
@@ -1024,10 +1122,7 @@ export interface RemotePool {
 export async function fetchRemotePool(settings: DenoPushSettings): Promise<RemotePool> {
   if (!settings.pushUrl || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
   const url = settings.pushUrl + (settings.pushUrl.includes('?') ? '&' : '?') + 'format=json'
-  const r = await fetch(url, {
-    headers: { authorization: `Bearer ${settings.pushKey}` },
-    connectTimeout: 20000,
-  })
+  const r = await authedFetch(url, settings.pushKey, { connectTimeout: 20000 })
   if (!r.ok) {
     // 405 基本可以确定是服务端还没部署带 GET 的那一版
     const hint = r.status === 405 ? '(服务端可能还没更新到支持 GET /push 的版本)' : ''
@@ -1133,10 +1228,7 @@ export function switchUrlOf(pushUrl: string): string | null {
 export async function getServiceState(settings: DenoPushSettings): Promise<ServiceState> {
   const url = switchUrlOf(settings.pushUrl)
   if (!url || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
-  const r = await fetch(url, {
-    headers: { authorization: `Bearer ${settings.pushKey}` },
-    connectTimeout: 15000,
-  })
+  const r = await authedFetch(url, settings.pushKey, { connectTimeout: 15000 })
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`)
   return (await r.json()) as ServiceState
 }
@@ -1147,18 +1239,489 @@ export async function setServiceState(
 ): Promise<ServiceState> {
   const url = switchUrlOf(settings.pushUrl)
   if (!url || !settings.pushKey) throw new Error('还没配好推送地址和密钥')
-  const r = await fetch(url, {
+  const r = await authedFetch(url, settings.pushKey, {
     method: 'POST',
-    headers: {
-      authorization: `Bearer ${settings.pushKey}`,
-      'content-type': 'application/json',
-    },
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ up }),
     connectTimeout: 15000,
   })
   if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`)
   return (await r.json()) as ServiceState
 }
+// ---------------------------------------------------------------- 多池列表(P-009a,只读)
+//
+// 对应 nodes-sub 的 routes/pools.ts:`GET /pools`,鉴权同 /push(Bearer PUSH_KEY)。
+// 地址同 /switch 的做法从 pushUrl 推出,不让用户另填。
+//
+// 返回结构 `{ pools: PoolView[] }`,字段是服务端 toPoolView 的白名单。
+// 401 = 密钥不对;503 = 服务端没配 DATABASE_URL;
+// 拿到 HTML(或 404 / 不是 JSON)= 服务端还是没有 /pools 的旧版本。
+
+/** 服务端 toPoolView 的字段。不含任何密钥。 */
+export interface PoolView {
+  id: string
+  name: string
+  kind: string
+  role: string
+  priority: number
+  enabled: boolean
+  subscribeEnabled: boolean
+  publishMode: string
+  filterInclude: string[]
+  filterExclude: string[]
+  nodeCount: number
+  updatedAt: string
+}
+
+/**
+ * 拉池列表失败的原因。界面按 code 选文案(有中英文),message 只给日志看。
+ *   not_configured  推送地址或密钥没填
+ *   insecure        推送地址不是 https(本机 http 除外)或不是合法网址,没有发请求
+ *   unauthorized    401,密钥不对
+ *   no_database     503,服务端没配数据库
+ *   outdated        返回 HTML / 404 / 不是预期的 JSON,服务端还没更新到带 /pools 的版本
+ *   http            其它 HTTP 错误
+ *   network         连不上
+ */
+export type PoolsErrorCode =
+  | 'not_configured'
+  | 'insecure'
+  | 'unauthorized'
+  | 'no_database'
+  | 'outdated'
+  | 'http'
+  | 'network'
+
+export class PoolsError extends Error {
+  readonly code: PoolsErrorCode
+  readonly status?: number
+  constructor(code: PoolsErrorCode, message: string, status?: number) {
+    super(message)
+    this.name = 'PoolsError'
+    this.code = code
+    this.status = status
+  }
+}
+
+/** 从 pushUrl 推出 /pools 的地址。pushUrl 没填或不是合法 URL 就返回 null。 */
+export function poolsUrlOf(pushUrl: string): string | null {
+  try {
+    return new URL('/pools', pushUrl).toString()
+  } catch {
+    return null
+  }
+}
+
+export function looksHtml(contentType: string, body: string): boolean {
+  return /html/i.test(contentType) || /^\s*</.test(body)
+}
+
+export async function fetchPools(settings: DenoPushSettings): Promise<PoolView[]> {
+  const url = poolsUrlOf(settings.pushUrl)
+  if (!url || !settings.pushKey) {
+    throw new PoolsError('not_configured', '还没配好推送地址和密钥')
+  }
+  let r: Response
+  try {
+    r = await authedFetch(url, settings.pushKey, { connectTimeout: 15000 })
+  } catch (e) {
+    if (e instanceof InsecureEndpointError) throw new PoolsError('insecure', e.message)
+    throw new PoolsError('network', String(e))
+  }
+  const body = await r.text()
+  const ct = r.headers.get('content-type') ?? ''
+  if (r.status === 401) throw new PoolsError('unauthorized', 'HTTP 401', 401)
+  if (r.status === 503) {
+    throw new PoolsError('no_database', `HTTP 503: ${body.slice(0, 120)}`, 503)
+  }
+  if (looksHtml(ct, body) || r.status === 404) {
+    throw new PoolsError('outdated', `HTTP ${r.status}: ${body.slice(0, 120)}`, r.status)
+  }
+  if (!r.ok) {
+    throw new PoolsError('http', `HTTP ${r.status}: ${body.slice(0, 120)}`, r.status)
+  }
+  let data: unknown
+  try {
+    data = JSON.parse(body)
+  } catch {
+    throw new PoolsError('outdated', `不是 JSON: ${body.slice(0, 120)}`, r.status)
+  }
+  const pools = (data as { pools?: unknown } | null)?.pools
+  if (!Array.isArray(pools)) {
+    throw new PoolsError('outdated', `缺少 pools 数组: ${body.slice(0, 120)}`, r.status)
+  }
+  return pools as PoolView[]
+}
+
+/**
+ * 决定界面上选中哪个池:记忆的池还在就用它;不在就回到 DEFAULT_POOL_ID;
+ * 连默认池都没有(服务端改过池)就选列表里第一个。列表为空返回 DEFAULT_POOL_ID。
+ */
+export function resolvePoolId(pools: PoolView[], saved: string | undefined): string {
+  if (saved && pools.some((p) => p.id === saved)) return saved
+  if (pools.length === 0 || pools.some((p) => p.id === DEFAULT_POOL_ID)) return DEFAULT_POOL_ID
+  return pools[0].id
+}
+
+/**
+ * 只把 poolId 写回设置文件。先重新读一遍再合并,不拿页面手上那份 —— 那份可能是
+ * 进页面时读的旧值,整份写回去会盖掉设置页之后改过的地址/密钥。
+ */
+export async function savePoolId(poolId: string): Promise<void> {
+  const cur = await loadSettings()
+  await saveSettings({ ...cur, poolId })
+}
+
+// ---------------------------------------------------------------- 发布到池(P-010)
+//
+// 对应 nodes-sub routes/pools.ts 的 `POST /pools/{poolId}/publish`;客户端约定见
+// docs/AGENT-SPEC.md P-010。鉴权同 /push,走 authedFetch(B-2)。
+// 原来的 /push(pushRows)不动,两条路互不影响。
+
+export type PublishMode = 'replace' | 'append'
+
+/** 服务端 PoolNodeInput 里客户端会填的字段。 */
+export interface PublishNode {
+  uri: string
+  name: string
+  protocol: string
+}
+
+/** 服务端返回的发布结果。计数字段不是数字时按 0。 */
+export interface PublishResult {
+  poolId: string
+  mode: PublishMode
+  received: number
+  published: number
+  skipped: number
+  deduped: number
+  filtered: number
+  updatedAt: string
+}
+
+/** 各 code 的条件见 docs/AGENT-SPEC.md P-010。message 只给日志看。 */
+export type PublishErrorCode =
+  | 'not_configured'
+  | 'invalid_pool'
+  | 'insecure'
+  | 'bad_request'
+  | 'unauthorized'
+  | 'pool_not_found'
+  | 'outdated'
+  | 'no_database'
+  | 'bad_response'
+  | 'http'
+  | 'network'
+
+export class PublishError extends Error {
+  readonly code: PublishErrorCode
+  readonly status?: number
+  /** 服务端 JSON 里的 error 字段(有的话),界面会附在提示后面 */
+  readonly detail: string
+  constructor(code: PublishErrorCode, message: string, status?: number, detail = '') {
+    super(message)
+    this.name = 'PublishError'
+    this.code = code
+    this.status = status
+    this.detail = detail
+  }
+}
+
+/** 从 pushUrl 推出发布地址,poolId 编码进路径。pushUrl 不合法或 poolId 为空返回 null。 */
+export function publishUrlOf(pushUrl: string, poolId: string): string | null {
+  if (!poolId) return null
+  try {
+    return new URL(`/pools/${encodeURIComponent(poolId)}/publish`, pushUrl).toString()
+  } catch {
+    return null
+  }
+}
+
+/** 节点表的行 → 发布用的节点。转不出分享链接的行去掉。 */
+export function toPublishNodes(rows: NodeRow[]): PublishNode[] {
+  return rows.filter(pushable).map((r) => ({ uri: r.uri, name: r.name, protocol: r.proto }))
+}
+
+function countOf(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0
+}
+
+/** 解析服务端返回体。不是对象时抛 bad_response。 */
+export function parsePublishResult(data: unknown, fallback: { poolId: string; mode: PublishMode }): PublishResult {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new PublishError('bad_response', '返回的不是 JSON 对象', 200)
+  }
+  const d = data as Record<string, unknown>
+  return {
+    poolId: typeof d.poolId === 'string' ? d.poolId : fallback.poolId,
+    mode: d.mode === 'append' || d.mode === 'replace' ? d.mode : fallback.mode,
+    received: countOf(d.received),
+    published: countOf(d.published),
+    skipped: countOf(d.skipped),
+    deduped: countOf(d.deduped),
+    filtered: countOf(d.filtered),
+    updatedAt: typeof d.updatedAt === 'string' ? d.updatedAt : '',
+  }
+}
+
+/**
+ * 发布前要不要二次确认、确认框里写什么。replace 要确认(返回确认框参数,existing 取池列表的
+ * nodeCount);append 不确认,返回 null。
+ */
+export function publishConfirmOf(
+  mode: PublishMode,
+  pool: Pick<PoolView, 'id' | 'name' | 'nodeCount'>,
+  count: number,
+): { name: string; id: string; existing: number; count: number } | null {
+  if (mode !== 'replace') return null
+  return { name: pool.name, id: pool.id, existing: pool.nodeCount, count }
+}
+
+/** 本批的 batchTag:服务端只截 200 字,这里固定格式便于在后台按批次查。 */
+export function makeBatchTag(now: Date = new Date()): string {
+  return `spigot-${now.toISOString()}`
+}
+
+/**
+ * 把一批节点发布到指定池。replace 会整池替换,二次确认由界面负责。
+ * 失败抛 PublishError;地址不过关(B-2)、没配置、poolId 为空时**不发请求**。
+ */
+export async function publishToPool(
+  settings: DenoPushSettings,
+  poolId: string,
+  nodes: PublishNode[],
+  mode: PublishMode = 'replace',
+  batchTag: string = makeBatchTag(),
+): Promise<PublishResult> {
+  if (!settings.pushUrl || !settings.pushKey) {
+    throw new PublishError('not_configured', '还没配好推送地址和密钥')
+  }
+  if (!poolId) throw new PublishError('invalid_pool', '没有选中池')
+  const url = publishUrlOf(settings.pushUrl, poolId)
+  if (!url) throw new PublishError('insecure', '推送地址不是合法的网址')
+
+  let r: Response
+  try {
+    r = await authedFetch(url, settings.pushKey, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode, batchTag, nodes }),
+      connectTimeout: 30000,
+    })
+  } catch (e) {
+    if (e instanceof InsecureEndpointError) throw new PublishError('insecure', e.message)
+    throw new PublishError('network', String(e))
+  }
+
+  const status = r.status
+  const body = await r.text().catch(() => '')
+  const ct = r.headers.get('content-type') ?? ''
+  const html = looksHtml(ct, body)
+  let data: unknown
+  let parsed = false
+  if (!html) {
+    try {
+      data = JSON.parse(body)
+      parsed = true
+    } catch {
+      parsed = false
+    }
+  }
+  const serverError =
+    parsed && data && typeof data === 'object' && typeof (data as { error?: unknown }).error === 'string'
+      ? (data as { error: string }).error
+      : ''
+  const fail = (code: PublishErrorCode) =>
+    new PublishError(code, `HTTP ${status}: ${body.slice(0, 120)}`, status, serverError)
+
+  if (status === 401) throw fail('unauthorized')
+  if (status === 503) throw fail('no_database')
+  if (html || status === 405) throw fail('outdated')
+  if (status === 404) {
+    // 旧服务端没有 publish 路由时,handlePools 落到最后的 {"error":"Not Found"}
+    throw fail(parsed && serverError && serverError !== 'Not Found' ? 'pool_not_found' : 'outdated')
+  }
+  if (status === 400) throw fail('bad_request')
+  if (!r.ok) throw fail('http')
+  if (!parsed) throw new PublishError('bad_response', `不是 JSON: ${body.slice(0, 120)}`, status)
+  return parsePublishResult(data, { poolId, mode })
+}
+
+// ---------------------------------------------------------------- 访问码换配置(P-009c)
+//
+// 契约:nodes-sub docs/CONFIG_AUTH_CODE.md、routes/config.ts;客户端约定见 docs/AGENT-SPEC.md P-009c。
+// POST <服务地址>/config,body {"code":"<访问码>"},不带 PUSH_KEY;成功返回 6 个配置字段(含 pushKey)。
+//
+// 访问码等同于拿推送权限的凭据,所以:
+//   - 不落盘、不进日志;ConfigCodeError 的 message 只带状态码,不带返回体(200 的返回体里有 pushKey)。
+//   - 成功响应里有 pushKey,所以服务地址同样要过 checkSecureEndpoint(https,本机 http 例外)。
+//   - 不跟随重定向:3xx 可能把带码的 POST 转到别的(甚至 http)地址。
+
+/** 与服务端 auth.ts 的 CHARS 对齐:8 位,大写字母去掉 I/O,数字去掉 0/1。 */
+export const ACCESS_CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/
+
+/** 去掉所有空白(粘贴时常带空格/换行)并转大写。服务端只 trim + 大写,发出去的是规范化后的码。 */
+export function normalizeAccessCode(input: string): string {
+  return input.replace(/\s+/g, '').toUpperCase()
+}
+
+/** 访问码格式对就返回规范化后的码,不对返回 null。 */
+export function checkAccessCode(input: string): string | null {
+  const code = normalizeAccessCode(input)
+  return ACCESS_CODE_RE.test(code) ? code : null
+}
+
+/** 从服务地址推出 /config 的地址(同源)。不是合法 URL 就返回 null。 */
+export function configUrlOf(serviceUrl: string): string | null {
+  try {
+    return new URL('/config', serviceUrl.trim()).toString()
+  } catch {
+    return null
+  }
+}
+
+/** 从推送地址推出默认的服务地址(origin)。推送地址没填或不合法返回空串。 */
+export function serviceUrlOf(pushUrl: string): string {
+  try {
+    return new URL(pushUrl).origin
+  } catch {
+    return ''
+  }
+}
+
+/** /config 成功时返回的字段(服务端白名单)。 */
+export type ConfigFromCode = Pick<
+  DenoPushSettings,
+  'pushUrl' | 'pushKey' | 'maxNodes' | 'maxDelay' | 'minKeep' | 'geoipStrict'
+>
+
+/**
+ * 访问码换配置失败的原因。界面按 code 选文案(有中英文),message 只给日志看,
+ * **不含访问码、pushKey 和返回体**。各 code 的含义见 docs/AGENT-SPEC.md P-009c。
+ */
+export type ConfigCodeErrorCode =
+  | 'invalid_code'
+  | 'invalid_url'
+  | 'insecure'
+  | 'unauthorized'
+  | 'rate_limited'
+  | 'unavailable'
+  | 'outdated'
+  | 'bad_response'
+  | 'http'
+  | 'network'
+
+export class ConfigCodeError extends Error {
+  readonly code: ConfigCodeErrorCode
+  readonly status?: number
+  constructor(code: ConfigCodeErrorCode, message: string, status?: number) {
+    super(message)
+    this.name = 'ConfigCodeError'
+    this.code = code
+    this.status = status
+  }
+}
+
+/** 正数才用,否则保留原值。旧表 spigot_config 原样透传,数字可能是字符串。 */
+function positiveOr(v: unknown, fallback: number): number {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN
+  return Number.isFinite(n) && n > 0 ? n : fallback
+}
+
+/**
+ * 把 /config 的返回体映射成设置字段。缺 pushUrl / pushKey、或 pushUrl 不是 https(本机 http 除外)
+ * 时抛 ConfigCodeError('bad_response')。数字 / 布尔字段不合法时用 base 里的原值。
+ */
+export function mapConfigResponse(data: unknown, base: DenoPushSettings): ConfigFromCode {
+  const d = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+  const pushUrl = typeof d.pushUrl === 'string' ? d.pushUrl.trim() : ''
+  const pushKey = typeof d.pushKey === 'string' ? d.pushKey.trim() : ''
+  if (!pushUrl || !pushKey) {
+    throw new ConfigCodeError('bad_response', '返回里缺少 pushUrl 或 pushKey', 200)
+  }
+  if (checkSecureEndpoint(pushUrl)) {
+    throw new ConfigCodeError('bad_response', '返回的推送地址不是 https,没有保存', 200)
+  }
+  return {
+    pushUrl,
+    pushKey,
+    maxNodes: positiveOr(d.maxNodes, base.maxNodes),
+    maxDelay: positiveOr(d.maxDelay, base.maxDelay),
+    minKeep: positiveOr(d.minKeep, base.minKeep),
+    geoipStrict: typeof d.geoipStrict === 'boolean' ? d.geoipStrict : base.geoipStrict,
+  }
+}
+
+/**
+ * 用访问码向服务端换配置,只请求、不保存。
+ * 码格式不对 / 地址不合法 / 不是 https 时抛错且**不发请求**。
+ */
+export async function fetchConfigByCode(
+  serviceUrl: string,
+  codeInput: string,
+  base: DenoPushSettings = DEFAULT_SETTINGS,
+): Promise<ConfigFromCode> {
+  const code = checkAccessCode(codeInput)
+  if (!code) throw new ConfigCodeError('invalid_code', '访问码格式不对')
+  const url = configUrlOf(serviceUrl)
+  if (!url) throw new ConfigCodeError('invalid_url', '服务地址不是合法的网址')
+  const problem = checkSecureEndpoint(url)
+  if (problem) {
+    throw new ConfigCodeError(
+      problem === 'invalid' ? 'invalid_url' : 'insecure',
+      new InsecureEndpointError(problem, url).message,
+    )
+  }
+
+  let r: Response
+  try {
+    r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+      connectTimeout: 15000,
+      maxRedirections: 0,
+    })
+  } catch {
+    // 不带原始异常文本:不确定底层会不会把请求内容带进去
+    throw new ConfigCodeError('network', '连不上服务地址')
+  }
+
+  const status = r.status
+  const body = await r.text().catch(() => '')
+  const ct = r.headers.get('content-type') ?? ''
+  if (status === 401) throw new ConfigCodeError('unauthorized', 'HTTP 401', status)
+  if (status === 429) throw new ConfigCodeError('rate_limited', 'HTTP 429', status)
+  if (status === 503) throw new ConfigCodeError('unavailable', 'HTTP 503', status)
+  if (looksHtml(ct, body) || status === 404 || status === 405) {
+    throw new ConfigCodeError('outdated', `HTTP ${status}`, status)
+  }
+  if (!r.ok) throw new ConfigCodeError('http', `HTTP ${status}`, status)
+
+  let data: unknown
+  try {
+    data = JSON.parse(body)
+  } catch {
+    throw new ConfigCodeError('bad_response', '返回的不是 JSON', status)
+  }
+  return mapConfigResponse(data, base)
+}
+
+/**
+ * 用访问码换配置并保存。先重新读一遍设置文件再合并 6 个字段写回(poolId 等不动),
+ * 返回保存后的设置。**访问码不进设置文件。**
+ */
+export async function applyConfigByCode(
+  serviceUrl: string,
+  codeInput: string,
+): Promise<DenoPushSettings> {
+  const cur = await loadSettings()
+  const cfg = await fetchConfigByCode(serviceUrl, codeInput, cur)
+  const next: DenoPushSettings = { ...cur, ...cfg }
+  await saveSettings(next)
+  return next
+}
+
 
 // ---------------------------------------------------------------- 主流程
 
@@ -1183,6 +1746,11 @@ export async function pushToDeno(
 
   if (!settings.pushUrl || !settings.pushKey) {
     return { ...empty, message: '还没填推送地址和密钥,先去「设置」里配好。' }
+  }
+  // 地址不过关就别扫了 —— 扫完 pushRows 也会拒绝发送
+  const problem = checkSecureEndpoint(settings.pushUrl)
+  if (problem) {
+    return { ...empty, message: new InsecureEndpointError(problem, settings.pushUrl).message }
   }
 
   const scan = await scanNodes(onProgress)

@@ -157,3 +157,155 @@ Agent takes **lowest ID not done**. T6 must not invent URLs.
 5. One item per hour max.
 
 **Do not enable until owner confirms.**
+
+---
+
+## P-009a — 多池列表与选择(Deno Push 页,只读)
+
+Issue #26。服务端接口以 nodes-sub `routes/pools.ts` 为准。
+
+- 地址:`GET <pushUrl 同源>/pools`(`poolsUrlOf`,写法同 `switchUrlOf`),`Authorization: Bearer <PUSH_KEY>`。
+- 成功:`{ "pools": PoolView[] }`,字段为服务端 `toPoolView` 白名单:
+  `id, name, kind, role, priority, enabled, subscribeEnabled, publishMode, filterInclude, filterExclude, nodeCount, updatedAt`。
+- 失败映射(`fetchPools` 抛 `PoolsError`,界面按 code 出中英文文案):
+  `401 → unauthorized`;`503 → no_database`(服务端没配 DATABASE_URL);
+  返回 HTML / 404 / 不是含 `pools` 数组的 JSON → `outdated`(服务端没更新);其它非 2xx → `http`;连不上 → `network`。
+- 界面:Deno Push 页「订阅池」卡片显示 name、id、role、priority、nodeCount、enabled、subscribeEnabled、updatedAt。
+  选中的 `poolId` 存在 `$APPDATA/spigot/settings.json`(非密钥),默认 `paid-primary`;记住的池不存在时回到 `paid-primary`
+  (连它也没有则选列表第一个)。
+- 拉取失败只在卡片内显示,不影响扫描、推送、服务开关。
+- 只读:不发布、不改池;推送仍走原来的 `/push`。HTTPS 强化(B-2)、访问码(B-3)不在本项。
+
+---
+
+## B-2 — 带 PUSH_KEY 的请求只发到 HTTPS
+
+Issue #27。只改客户端,不改请求内容和服务端。
+
+- 所有带 `Authorization: Bearer <PUSH_KEY>` 的请求(`/push` 的 POST 和 GET、`/switch`、`/pools`、以后的 `/free/*`、publish)
+  都经过 `services/deno-push.ts` 里的 `authedFetch`,它在发请求前调用 `assertSecureEndpoint(url)`。
+  新增带密钥的请求一律走 `authedFetch`,不要直接 `fetch` 加 `authorization` 头。
+- 判定(`checkSecureEndpoint`):
+  - `https://` → 通过;
+  - `http://` 只在主机名是 `localhost`、`127.0.0.1`、`[::1]` 时通过(本地调试),其它 http 地址 → `insecure`;
+  - 其它协议 → `insecure`;解析不了的 URL → `invalid`。
+- 被拒时**不发请求**,抛 `InsecureEndpointError`(`reason` 为 `insecure` / `invalid`):
+  `pushRows` / `pushToDeno` 返回失败报告,`fetchRemotePool` / `getServiceState` / `setServiceState` 抛错,
+  `fetchPools` 抛 `PoolsError('insecure')`,池卡片显示中英文提示。
+- 设置页保存推送地址时同样校验:非空且不通过时显示提示,推送地址**不写入**设置文件(保留上一次保存的地址),
+  其它字段照常保存。逻辑在 `pushUrlForSave(input, lastSaved)`。
+
+---
+
+## P-009c — 访问码换配置(`/config` 客户端)
+
+Issue #28。服务端契约以 nodes-sub `docs/CONFIG_AUTH_CODE.md` 和 `routes/config.ts` 为准;本节只记客户端约定。
+
+- 入口:设置页「Deno Push」一节的「用访问码获取配置」。输入**服务地址**和 **8 位访问码**。
+  服务地址默认取当前推送地址的 origin;请求发到服务地址同源的 `/config`(`configUrlOf`,与 `/pools` 的做法一样)。
+- 请求:`POST <服务地址>/config`,`content-type: application/json`,body 只有 `{"code":"<访问码>"}`。
+  **不带** `Authorization` / PUSH_KEY。
+  不跟随重定向(`maxRedirections: 0`),3xx 按 `http` 失败处理,免得带码的请求被转到别的地址。
+- 访问码本地先校验(`normalizeAccessCode` / `checkAccessCode`):去掉所有空白、转大写后,
+  必须匹配 `^[A-HJ-NP-Z2-9]{8}$`(8 位,字符集 `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`,没有 I、O、0、1)。
+  不合格不发请求。发出去的是规范化后的码。
+- 因为成功响应里有 `pushKey`,服务地址同样必须通过 B-2 的 `checkSecureEndpoint`(https,本机 http 例外),
+  不通过不发请求。返回的 `pushUrl` 也必须通过,否则不保存。
+- 成功(200):返回体必须有非空字符串 `pushUrl`、`pushKey`;`maxNodes` / `maxDelay` / `minKeep`
+  按数字解析,不是正数时保留本地原值;`geoipStrict` 只接受布尔值,否则保留原值。
+  然后**重新读一遍设置文件**再合并这 6 个字段写回(`poolId` 等其它字段不动),与现有设置存储方式一致。
+- 失败(`ConfigCodeError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `invalid_code` | 本地校验没过(不发请求) |
+  | `invalid_url` | 服务地址不是合法网址(不发请求) |
+  | `insecure` | 服务地址不是 https(本机 http 除外)(不发请求) |
+  | `unauthorized` | 401,码无效或已过期(按季度轮换) |
+  | `rate_limited` | 429,太频繁(服务端每 IP 每分钟 20 次) |
+  | `unavailable` | 503,服务端没配好 |
+  | `outdated` | 返回 HTML、404 或 405:服务端没有 `/config`,或地址填错 |
+  | `bad_response` | 200 但不是 JSON、缺字段,或返回的推送地址不是 https |
+  | `http` | 其它 HTTP 错误(含 400) |
+  | `network` | 连不上 |
+- **访问码不落盘**:不写设置文件、不进任何本地存储;错误对象的 message、日志和界面提示里不出现访问码和 pushKey
+  (错误 message 只带状态码,不带返回体)。成功后输入框清空。
+
+---
+
+## P-010 — 付费节点发布到池(`POST /pools/{poolId}/publish`)
+
+Issue #29。服务端以 nodes-sub `routes/pools.ts`(`parsePublishBody`、`poolStoreErrorToResponse`)为准;本节只记客户端约定。
+
+- 地址:`POST <pushUrl 同源>/pools/{poolId}/publish`(`publishUrlOf`),`poolId` 用 `encodeURIComponent` 编码。
+  带 `Authorization: Bearer <PUSH_KEY>`,走 `authedFetch`(B-2:https,本机 http 例外;不过关不发请求)。
+- 目标池:P-009a 池卡片里选中的 `poolId`。池列表还没拉到(或拉取失败)时不能发布。
+- 请求体(`content-type: application/json`):
+  `{ "mode": "replace" | "append", "batchTag": "spigot-<ISO 时间>", "nodes": [{ "uri", "name", "protocol" }] }`。
+  `nodes` 是节点表里**当前勾选、能转成分享链接**的行,字段对应服务端 `PoolNodeInput`;
+  不截断到 `maxNodes`、不加 /push 那个时间戳标记节点(那是 /push 的约定)。服务端会按池的 URL 过滤规则过滤、去重。
+- 模式默认 `replace`。`replace` 前必须二次确认,确认框写明目标池、将被替换的现有条数(取池列表里该池的 `nodeCount`)和将发布的条数;
+  `append` 不弹确认。
+- 成功(200):`{ ok, poolId, mode, received, published, skipped, deduped, filtered, updatedAt }`。
+  计数字段不是数字时按 0 处理。界面显示 received / published / skipped / deduped / filtered,并刷新池列表(nodeCount 会变)。
+- 失败(`PublishError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `not_configured` | 推送地址或密钥没填(不发请求) |
+  | `invalid_pool` | poolId 为空(不发请求) |
+  | `insecure` | 推送地址不是 https(本机 http 除外)或不是合法网址(不发请求) |
+  | `bad_request` | 400(请求体 / poolId / nodes 不合法),附服务端 `error` |
+  | `unauthorized` | 401,密钥不对 |
+  | `pool_not_found` | 404 且返回 JSON 的 `error` 不是 `Not Found`(服务端 `pool_not_found`) |
+  | `outdated` | 返回 HTML、405,或 404 且 `error` 为 `Not Found` / 不是 JSON:服务端还没有 publish 接口 |
+  | `no_database` | 503,服务端没配 DATABASE_URL |
+  | `bad_response` | 200 但不是 JSON |
+  | `http` | 其它 HTTP 错误(含 500) |
+  | `network` | 连不上 |
+- 原来的「推送选中」(`/push`)不变,两者互不影响。
+
+## P-012 — 池过滤规则编辑 + 发布预览计数(`PATCH /pools/{poolId}`)
+
+Issue #31。服务端以 nodes-sub `routes/pools.ts`、`pool_filter.ts`、`docs/POOL_MVP_SPEC.md` 4.2 节为准
+(分支 `claude/41-pool-filter-patch`,提交 `1e7448f`,nodes-sub PR 45 / Issue #41);本节只记客户端约定。
+
+- 位置:Deno Push 页,「订阅池」卡片和「发布到池」卡片之间的「过滤规则」卡片(`components/deno-push/pool-filter-editor.tsx`),
+  编辑池卡片里选中的池。池列表没拉到时不显示编辑框。
+- 编辑:两个多行文本框 `filterInclude` / `filterExclude`,**每行一条**。初始值取池列表(`GET /pools`)里该池的两个数组。
+  文本 → 规则:按换行拆分后走 `normalizeFilterRules`(每条 trim、丢空白行、保序、不去重),与服务端一致。
+- 保存:`PATCH <pushUrl 同源>/pools/{poolId}`(`poolFilterUrlOf`,`poolId` 用 `encodeURIComponent`),
+  带 `Authorization: Bearer <PUSH_KEY>`,走 `authedFetch`(B-2)。请求体总是**两个字段都给**、整体替换:
+  `{ "filterInclude": [...], "filterExclude": [...] }`(都为空 = 关闭该池过滤)。
+- 发请求前先在本地按服务端上限校验:每侧规范化后最多 100 条(`MAX_FILTER_RULES`),单条 trim 后最多 200 字符
+  (`MAX_FILTER_RULE_LENGTH`)。超限不发请求,直接提示。
+- 成功(200):`{ ok: true, pool: <池视图> }`,用返回的 `pool.filterInclude / filterExclude` 回填编辑框并刷新池列表。
+  返回体里没有这两个数组 → `bad_response`。
+- **保存失败不丢用户输入**:编辑框内容保持不变,只在卡片里显示错误。切换到别的池才会换成那个池的规则。
+  池列表刷新(例如发布后)时,编辑框里有未保存的修改就不覆盖。
+- 失败(`PoolFilterError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `not_configured` | 推送地址或密钥没填(不发请求) |
+  | `invalid_pool` | poolId 为空(不发请求) |
+  | `invalid_rules` | 本地校验超过上限(不发请求) |
+  | `insecure` | 推送地址不是 https(本机 http 除外)或不是合法网址(不发请求) |
+  | `bad_request` | 400,附服务端 `error` |
+  | `unauthorized` | 401,密钥不对 |
+  | `pool_not_found` | 404 且返回 JSON 的 `error` 不是 `Not Found`(服务端 `pool_not_found`) |
+  | `outdated` | 返回 HTML、405,或 404 且 `error` 为 `Not Found` / 不是 JSON:服务端还没有 PATCH 接口(提示「服务端还没更新」) |
+  | `no_database` | 503,服务端没配 DATABASE_URL |
+  | `bad_response` | 200 但不是 JSON 或缺 `pool` 的两个规则数组 |
+  | `http` | 其它 HTTP 错误(含 500) |
+  | `network` | 连不上 |
+
+### 本地匹配与发布预览
+
+- `src/services/pool-filter.ts` 逐条移植 nodes-sub `pool_filter.ts`(提交 `1e7448f`)的语义:
+  - 匹配对象是**完整 URI**,不区分大小写;规则不含 `*` 时按子串匹配;含 `*` 时 `*` 匹配任意(含零个)字符,并整串匹配。
+  - 保留条件:(没有 include 规则 或 命中任一 include)且 不命中任一 exclude。两侧都为空 = 过滤关闭,全部保留。
+  - 测试用例从 nodes-sub `pool_filter_test.ts` 抄过来,注明出处与提交号。
+- 发布预览:对「发布到池」将要发送的节点(节点表里勾选且能转成分享链接的行,即 `toPublishNodes`),按服务端
+  `applyUrlFilterToPoolNodeInputs` 的口径计数:`uri` 去掉 `#` 后为空白的行不算被过滤(服务端计入 `skipped`)。
+  显示「会保留 N / 会被过滤 M」。
+  - 按**已保存**的规则(池列表里的值)算一份 —— 这是下一次发布时服务端会用的规则,`M` 应等于发布返回的 `filtered`。
+  - 编辑框有未保存修改时,再按编辑中的规则算一份,并标明「未保存」。
+- 预览只是本地估算,不发请求;过滤以服务端为准。

@@ -6,6 +6,8 @@
  *   1. 服务开关   订阅服务现在开着还是关着,一键切
  *   2. 工具条     扫描 / 过滤 / 选中多少 / 推送
  *   3. 节点表     内核当前加载的全部节点,连推不了的也列出来
+ * 服务开关下面还有一张「订阅池」卡片(components/deno-push/pool-selector.tsx)和
+ * 「发布到池」卡片(components/deno-push/pool-publish.tsx,P-010):把勾选的节点发布到选中的池。
  *
  * **推不了的节点也显示**,只是行是灰的、勾选框禁用。看得见"这个节点为什么没被推"
  * (延迟没测、GeoIP 不是美国、缺字段转不出链接)比它默默消失有用得多 ——
@@ -37,7 +39,10 @@ import {
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 
 import { BasePage } from '@/components/base'
-import NodeTable, { pushable } from '@/components/deno-push/node-table'
+import NodeTable from '@/components/deno-push/node-table'
+import PoolFilterEditor from '@/components/deno-push/pool-filter-editor'
+import PoolPublish from '@/components/deno-push/pool-publish'
+import PoolSelector from '@/components/deno-push/pool-selector'
 import {
   carryOverReach,
   DEFAULT_SETTINGS,
@@ -46,6 +51,8 @@ import {
   loadSettings,
   type NodeRow,
   pickForPush,
+  type PoolView,
+  pushable,
   fetchRemotePool,
   nameOfUri,
   type PushReport,
@@ -57,6 +64,7 @@ import {
   type ServiceState,
   setServiceState,
   testReach,
+  toPublishNodes,
 } from '@/services/deno-push'
 import { showNotice } from '@/services/notice-service'
 
@@ -75,7 +83,7 @@ const DenoPushPage = () => {
   const [report, setReport] = useState<PushReport | null>(null)
 
   // 勾选状态按**节点名**存,不是按下标 —— 重新扫描之后顺序会变,存下标等于选错节点。
-  const [chosen, setChosen] = useState<Set<string>>(new Set())
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set())
 
   const [kw, setKw] = useState('')
   const [cc, setCc] = useState('ALL')
@@ -88,6 +96,11 @@ const DenoPushPage = () => {
   const [reachFilter, setReachFilter] = useState<ReachKey | ''>('')
   /** 服务器上现在那批。null = 还没拉过 */
   const [remote, setRemote] = useState<RemotePool | null>(null)
+  /** 池卡片里选中的池,发布到池的目标。null = 池列表没拉到 */
+  const [pool, setPool] = useState<PoolView | null>(null)
+  /** 发布成功后加一,让池卡片重新拉列表(nodeCount 会变) */
+  const [poolRefresh, setPoolRefresh] = useState(0)
+  const onPublished = useCallback(() => setPoolRefresh((n) => n + 1), [])
 
   useEffect(() => {
     loadSettings().then((s) => {
@@ -142,17 +155,24 @@ const DenoPushPage = () => {
    * 服务器上那批也可能有几百行。不 memo 的话它会跟着整页一起重建 ——
    * 包括**每敲一个搜索字符**,而那跟这个面板毫无关系。
    */
-  const remoteList = useMemo(
-    () =>
-      remote?.nodes.map((n, i) => (
-        <div key={i} style={n.disabled ? DIM : undefined}>
+  const remoteList = useMemo(() => {
+    // 用链接本身当 key,不用下标。池子是后台手工编辑的,理论上可以有两条一模一样的链接,
+    // 所以重复的补个序号,保证 key 唯一。
+    const seen = new Map<string, number>()
+    return remote?.nodes.map((n) => {
+      const nth = (seen.get(n.uri) ?? 0) + 1
+      seen.set(n.uri, nth)
+      return (
+        <div key={nth === 1 ? n.uri : `${n.uri}#${nth}`} style={n.disabled ? DIM : undefined}>
           {n.disabled ? '[停用] ' : ''}
           {nameOfUri(n.uri) || n.uri.slice(0, 60)}
         </div>
-      )),
-    [remote],
-  )
+      )
+    })
+  }, [remote])
   const chosenRows = useMemo(() => rows.filter((r) => chosen.has(r.name) && pushable(r)), [rows, chosen])
+  // 「发布到池」将要发送的节点,过滤规则卡片用它预览(P-012)
+  const publishNodes = useMemo(() => toPublishNodes(chosenRows), [chosenRows])
 
   // ---------------- 动作 ----------------
 
@@ -332,6 +352,27 @@ const DenoPushPage = () => {
           {svc?.up ? '关闭服务' : '开启服务'}
         </Button>
       </Card>
+
+      {/* ---- 订阅池(P-009a)。拉取失败只在这张卡片里显示,不影响下面 ---- */}
+      <PoolSelector settings={settings} onPoolChange={setPool} refreshToken={poolRefresh} />
+
+      {/* ---- 过滤规则(P-012):编辑选中池的 include/exclude,并预览下面发布会过滤多少条 ---- */}
+      <PoolFilterEditor
+        settings={settings}
+        pool={pool}
+        nodes={publishNodes}
+        disabled={!!busy}
+        onSaved={onPublished}
+      />
+
+      {/* ---- 发布到池(P-010)。失败只在这张卡片里显示,原来的 /push 不受影响 ---- */}
+      <PoolPublish
+        settings={settings}
+        pool={pool}
+        rows={chosenRows}
+        disabled={!!busy}
+        onPublished={onPublished}
+      />
 
       {/* ---- 工具条 ---- */}
       <Card sx={{ p: 2, mb: 1.5 }}>

@@ -50,6 +50,98 @@
       "applying": "Applying your system proxy change…",
       "tunTitle": "TUN mode needs the system service",
       "tunMessage": "TUN mode needs the Clash Verge system service to take over network traffic. Once it is installed, TUN mode will be turned on for you."
+    },
+    "denoPushPools": {
+      "title": "Subscription pools",
+      "hint": "Pools on the server. Click a row to select and remember it; \"Publish to pool\" below publishes to the selected pool. \"Push selected\" still uses /push and does not change any pool.",
+      "refresh": "Refresh pools",
+      "loading": "Loading pools…",
+      "empty": "There are no pools on the server yet.",
+      "selected": "Selected: {{name}} ({{id}})",
+      "fallback": "The previously selected pool \"{{id}}\" no longer exists; switched back to {{fallback}}.",
+      "saveFailed": "Could not remember the selected pool: {{error}}",
+      "yes": "Yes",
+      "no": "No",
+      "columns": {
+        "name": "Name",
+        "id": "ID",
+        "role": "Role",
+        "priority": "Priority",
+        "nodeCount": "Nodes",
+        "enabled": "Enabled",
+        "subscribeEnabled": "Subscribe open",
+        "updatedAt": "Updated"
+      },
+      "errors": {
+        "not_configured": "Push URL and key are not configured yet.",
+        "insecure": "The push URL must use https:// (http://localhost is allowed for local testing). No request was sent. Fix it in Settings.",
+        "unauthorized": "Wrong key (401). Check the push key in Settings.",
+        "no_database": "The server has no database configured (503); pools are unavailable.",
+        "outdated": "The server is outdated: it does not support /pools yet. Deploy the new subscription service first.",
+        "http": "Failed to load pools: {{detail}}",
+        "network": "Cannot reach the server: {{detail}}"
+      },
+      "failedNote": "Failing to load pools does not affect scanning and pushing below."
+    },
+    "denoPushFilter": {
+      "title": "Filter rules",
+      "target": "Pool: {{name}} ({{id}})",
+      "noPool": "Pool list not loaded yet; filter rules cannot be edited.",
+      "include": "Keep only (filterInclude)",
+      "exclude": "Exclude (filterExclude)",
+      "includePlaceholder": "One per line, e.g. *example.com*; empty = keep all",
+      "excludePlaceholder": "One per line, e.g. ss://*",
+      "hint": "Matched against the full node link, case-insensitive. With * the rule matches the whole link and * matches anything; without * it is a substring match. Kept = (no keep-only rules or matches one) and matches no exclude rule. Both empty = no filtering. Up to 100 rules per side, 200 characters each. Saved rules apply to the next publish and subscription request.",
+      "save": "Save rules",
+      "revert": "Discard changes",
+      "saved": "Saved.",
+      "savedRules": "With saved rules",
+      "unsavedRules": "With edited rules (unsaved)",
+      "preview": "{{label}}: {{total}} selected, {{kept}} kept, {{filtered}} filtered out.",
+      "previewOff": "{{label}}: no rules, all {{total}} selected nodes are kept.",
+      "keptInput": "Your edits are still in the boxes; you can fix them and save again.",
+      "errors": {
+        "not_configured": "Push URL and key are not configured yet.",
+        "invalid_pool": "No pool selected.",
+        "insecure": "Push URL must be https:// (http://localhost allowed for local debugging); no request was sent. Change it in Settings.",
+        "too_many": "\"{{field}}\" has more than {{max}} rules; not saved.",
+        "too_long": "\"{{field}}\" rule {{line}} is longer than {{max}} characters; not saved.",
+        "bad_request": "Server rejected the request (400): {{detail}}",
+        "unauthorized": "Wrong key (401). Check the push key in Settings.",
+        "pool_not_found": "Pool \"{{id}}\" does not exist on the server (404). Refresh the pool list and pick again.",
+        "outdated": "The server has not been updated yet and cannot change filter rules. Deploy the new subscription service first.",
+        "no_database": "The server has no database configured (503); filter rules cannot be saved.",
+        "bad_response": "Could not understand the server response.",
+        "http": "Save failed: {{detail}}",
+        "network": "Cannot reach the server: {{detail}}"
+      }
+    },
+    "denoPushPublish": {
+      "title": "Publish to pool",
+      "target": "Target: {{name}} ({{id}}), {{existing}} existing",
+      "noPool": "The pool list has not loaded, so publishing is unavailable.",
+      "mode": "Mode",
+      "modes": {
+        "replace": "Replace",
+        "append": "Append"
+      },
+      "publish": "Publish selected {{count}}",
+      "hint": "Publishes the nodes checked in the table below to the pool selected above. Replace swaps out all existing nodes in the pool for this batch (you will be asked to confirm); Append only adds. The server filters by the pool rules and removes duplicates.",
+      "confirmReplace": "Replace the {{existing}} existing nodes in pool \"{{name}}\" ({{id}}) with the {{count}} selected nodes?\nSubscription links for this pool will change.",
+      "result": "Published to {{id}} ({{mode}}): received {{received}}, written {{published}}, skipped {{skipped}}, duplicates {{deduped}}, filtered {{filtered}}.",
+      "errors": {
+        "not_configured": "Push URL and key are not set yet.",
+        "invalid_pool": "No pool is selected.",
+        "insecure": "The push URL must be https:// (http://localhost is allowed for local testing). Nothing was sent. Change it in Settings.",
+        "bad_request": "The server rejected the request (400): {{detail}}",
+        "unauthorized": "Wrong key (401). Check the push key in Settings.",
+        "pool_not_found": "Pool \"{{id}}\" does not exist on the server (404). Refresh the pool list and pick again.",
+        "outdated": "The server is out of date and does not support publishing to pools yet. Deploy the new subscription service first.",
+        "no_database": "The server has no database configured (503), so publishing is unavailable.",
+        "bad_response": "The server returned something unexpected (not JSON).",
+        "http": "Publish failed: {{detail}}",
+        "network": "Cannot reach the server: {{detail}}"
+      }
     }
   },
   "feedback": {

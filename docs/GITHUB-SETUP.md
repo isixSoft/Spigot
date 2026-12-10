@@ -11,8 +11,7 @@ OpenCode(你本机)开 PR(分支 opencode/12-xxx)
    │
    ├─ auto-merge.yml:自动开启 auto-merge(squash)
    ├─ pr-check.yml:frontend + rust 检查          ──失败──┐
-   ├─ pr-rules.yml:PR 格式检查                           │
-   └─ agent-review.yml:Claude 审查  ──REQUEST_CHANGES──┤
+   └─ pr-rules.yml:PR 格式检查                           │
                                                          ▼
                           在 PR 上自动发 "/opencode 请修复……"(带失败日志)
                                                          ▼
@@ -20,14 +19,17 @@ OpenCode(你本机)开 PR(分支 opencode/12-xxx)
                                                          ▼
                                    所有检查重跑(最多循环 3 次,第 4 次停下 @你)
    │
-   ▼ 四项全绿
+   ▼ 三项全绿
 GitHub 自动 squash 合并进 main → build.yml 出安装包(不发 Release)
    │
    ▼
 auto-merge.yml:其它落后的 PR 自动更新到最新 main,重新跑检查;有冲突就叫 OpenCode 解决
 ```
 
-Claude 开的 PR(`claude/*`)同理,只是由 OpenCode 来审。
+Claude 开的 PR(`claude/*`)同理。
+
+(原来还有一项 `agent-review` 自动 AI 审查,2026-12-10 去掉了:OpenCode 的 key 没配,一直是红的。
+现在审查是人工的,意见直接写在 PR 评论里。)
 
 **为什么不用 merge queue:** GitHub 的 merge queue 只对组织(Organization)名下的仓库开放,
 isixSoft 是个人账号,用不了。上面的「分支必须最新 + 自动更新落后的 PR」能达到同样的保证:
@@ -36,7 +38,7 @@ isixSoft 是个人账号,用不了。上面的「分支必须最新 + 自动更�
 ## 顺序
 
 1. 先合并 PR 15(修复编译;不先合,`rust` 检查永远是红的)。
-2. 做第 1~4 步(仓库设置、OpenCode App、三个密钥、Actions 权限)。
+2. 做第 1~4 步(仓库设置、OpenCode App、密钥、Actions 权限)。
 3. 手动合并本 PR(这时 auto-merge 还没生效,所以要你点)。
 4. 做第 5 步(规则集)。
 5. 做第 6 步(试运行一次)。
@@ -72,14 +74,14 @@ isixSoft 是个人账号,用不了。上面的「分支必须最新 + 自动更�
 
 ### `OPENCODE_API_KEY`
 
-OpenCode 审查 Claude 的 PR、以及自动修复时用。在 <https://opencode.ai> 登录,进入控制台(Zen)生成 API key。
+自动修复时用。在 <https://opencode.ai> 登录,进入控制台(Zen)生成 API key。
 
 (可选)换模型:同一页切到 **Variables** 标签,新建 `OPENCODE_MODEL`,值填 `opencode/<模型ID>`。
 不设就用 `opencode/big-pickle`。
 
 ### `CLAUDE_CODE_OAUTH_TOKEN`
 
-Claude 审查 OpenCode 的 PR 时用,走你的 Claude 订阅额度。在装了 Claude Code 的电脑上运行:
+(已不需要:原来给 `agent-review` 自动审查用,这个检查已去掉。)原来是 Claude 审查 OpenCode 的 PR 时用,走你的 Claude 订阅额度。在装了 Claude Code 的电脑上运行:
 
 ```bash
 claude setup-token
@@ -130,12 +132,11 @@ claude setup-token
 5. 勾选:
    - **Restrict deletions**(默认已勾)
    - **Require a pull request before merging**
-     - **Required approvals**:**0**(PR 都是以你的账号开的,GitHub 不允许自己批准自己;
-       代理审查由 `agent-review` 这个必需检查来保证)
+     - **Required approvals**:**0**(PR 都是以你的账号开的,GitHub 不允许自己批准自己)
      - **Allowed merge methods**:只留 **Squash**
    - **Require status checks to pass**
      - 勾 **Require branches to be up to date before merging**
-     - 点 **Add checks**,依次添加:`frontend`、`rust`、`pr-rules`、`agent-review`
+     - 点 **Add checks**,依次添加:`frontend`、`rust`、`pr-rules`
        (来源选 GitHub Actions。搜不到说明还没在任何 PR 上跑过,先合本 PR,等下一个 PR 跑过再加)
    - **Block force pushes**(默认已勾)
 6. 点 **Create**。
@@ -144,8 +145,7 @@ claude setup-token
 
 1. 在 Spigot 建一个小 Issue,例如"README 加一行说明",写好验收标准。
 2. 让 OpenCode 在你本机做这个 Issue,按 AGENTS.md 开 PR。
-3. 在 PR 页面观察:底部出现 "Auto-merge enabled";四项检查依次变绿;
-   出现一条 Claude 审查评论(最后一行 `REVIEW-VERDICT: APPROVE`);然后自动合并。
+3. 在 PR 页面观察:底部出现 "Auto-merge enabled";三项检查依次变绿;然后自动合并。
 4. 有任何一步卡住,把 PR 链接发给 Claude 看。
 
 ## 紧急停止
@@ -156,6 +156,5 @@ claude setup-token
 
 ## 费用提醒
 
-- 每次往 PR 推提交,都会跑一次 AI 审查(用 OpenCode 的 key 或你的 Claude 订阅额度)。
 - 自动修复每个 PR 最多 3 次。
 - `rust` 检查每次 10~20 分钟 Actions 时间;公开仓库的 Actions 免费。

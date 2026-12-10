@@ -50,6 +50,98 @@
       "applying": "正在重新应用系统代理……",
       "tunTitle": "TUN 模式需要系统服务",
       "tunMessage": "TUN 模式需要 Clash Verge 系统服务才能接管网络流量。安装完成后会自动为你开启 TUN 模式。"
+    },
+    "denoPushPools": {
+      "title": "订阅池",
+      "hint": "服务器上有哪些池;点一行选中并记住,下面的「发布到池」会发布到选中的池。原来的「推送选中」仍走 /push,不改动池。",
+      "refresh": "刷新池列表",
+      "loading": "正在读取池列表…",
+      "empty": "服务器上还没有任何池。",
+      "selected": "当前选中:{{name}}({{id}})",
+      "fallback": "上次选的池「{{id}}」已不存在,已回到 {{fallback}}。",
+      "saveFailed": "选中的池没能记住:{{error}}",
+      "yes": "是",
+      "no": "否",
+      "columns": {
+        "name": "名称",
+        "id": "ID",
+        "role": "角色",
+        "priority": "优先级",
+        "nodeCount": "节点数",
+        "enabled": "启用",
+        "subscribeEnabled": "订阅开放",
+        "updatedAt": "更新时间"
+      },
+      "errors": {
+        "not_configured": "还没配好推送地址和密钥。",
+        "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页修改。",
+        "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
+        "no_database": "服务端没配数据库(503),池列表不可用。",
+        "outdated": "服务端没更新:还不支持 /pools,请先部署新版订阅服务。",
+        "http": "读取池列表失败:{{detail}}",
+        "network": "连不上服务器:{{detail}}"
+      },
+      "failedNote": "池列表读取失败不影响下面的扫描和推送。"
+    },
+    "denoPushFilter": {
+      "title": "过滤规则",
+      "target": "池:{{name}}({{id}})",
+      "noPool": "池列表还没读到,不能编辑过滤规则。",
+      "include": "只保留(filterInclude)",
+      "exclude": "排除(filterExclude)",
+      "includePlaceholder": "每行一条,例如 *example.com*;留空 = 全部保留",
+      "excludePlaceholder": "每行一条,例如 ss://*",
+      "hint": "按完整节点链接匹配,不区分大小写;含 * 时 * 匹配任意字符并整串匹配,不含 * 时按包含匹配。保留 = (没有「只保留」规则或命中其一)且不命中任何「排除」。两边都空 = 不过滤。每侧最多 100 条,每条最多 200 字符。保存后下一次发布和订阅即按新规则生效。",
+      "save": "保存规则",
+      "revert": "撤销修改",
+      "saved": "已保存。",
+      "savedRules": "按已保存规则",
+      "unsavedRules": "按编辑中规则(未保存)",
+      "preview": "{{label}}:选中 {{total}} 条,会保留 {{kept}},会被过滤 {{filtered}}。",
+      "previewOff": "{{label}}:没有规则,选中的 {{total}} 条都会保留。",
+      "keptInput": "编辑框里的内容没有丢,改好后可以再次保存。",
+      "errors": {
+        "not_configured": "还没配好推送地址和密钥。",
+        "invalid_pool": "没有选中池。",
+        "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页修改。",
+        "too_many": "「{{field}}」超过 {{max}} 条,没有保存。",
+        "too_long": "「{{field}}」第 {{line}} 条超过 {{max}} 个字符,没有保存。",
+        "bad_request": "服务端拒绝了请求(400):{{detail}}",
+        "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
+        "pool_not_found": "池「{{id}}」在服务端不存在(404),请刷新池列表重新选择。",
+        "outdated": "服务端还没更新:还不支持修改过滤规则,请先部署新版订阅服务。",
+        "no_database": "服务端没配数据库(503),不能保存过滤规则。",
+        "bad_response": "服务端返回的内容看不懂。",
+        "http": "保存失败:{{detail}}",
+        "network": "连不上服务器:{{detail}}"
+      }
+    },
+    "denoPushPublish": {
+      "title": "发布到池",
+      "target": "目标:{{name}}({{id}}),现有 {{existing}} 条",
+      "noPool": "池列表还没读到,不能发布。",
+      "mode": "模式",
+      "modes": {
+        "replace": "替换(replace)",
+        "append": "追加(append)"
+      },
+      "publish": "发布选中 {{count}}",
+      "hint": "把下面节点表里勾选的节点发布到上面选中的池。替换会用这批节点整体换掉池里现有的节点(发布前会再确认一次);追加只新增。服务端会按池的过滤规则过滤并去重。",
+      "confirmReplace": "替换池「{{name}}」({{id}})里现有的 {{existing}} 条节点,换成这次选中的 {{count}} 条?\n订阅这个池的链接会随之变化。",
+      "result": "已发布到 {{id}}({{mode}}):收到 {{received}},写入 {{published}},跳过 {{skipped}},重复 {{deduped}},被过滤 {{filtered}}。",
+      "errors": {
+        "not_configured": "还没配好推送地址和密钥。",
+        "invalid_pool": "没有选中池。",
+        "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页修改。",
+        "bad_request": "服务端拒绝了请求(400):{{detail}}",
+        "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
+        "pool_not_found": "池「{{id}}」在服务端不存在(404),请刷新池列表重新选择。",
+        "outdated": "服务端没更新:还不支持发布到池,请先部署新版订阅服务。",
+        "no_database": "服务端没配数据库(503),不能发布到池。",
+        "bad_response": "服务端返回的内容看不懂(不是 JSON)。",
+        "http": "发布失败:{{detail}}",
+        "network": "连不上服务器:{{detail}}"
+      }
     }
   },
   "feedback": {
