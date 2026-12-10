@@ -1,7 +1,7 @@
 # 免费池实测——客户端规格
 
 > 对应 Issue #55(纯逻辑:分享链接反解析、`uriHash`、上报)。实现:`src/services/free-verify.ts`,
-> 单测 `src/services/free-verify.test.ts`。探针命令(Rust)见下文「探针命令」(Issue #56);界面是后续 Issue。
+> 单测 `src/services/free-verify.test.ts`。探针命令(Rust)见下文「探针命令」(Issue #56);界面见下文「界面行为」(Issue #57)。
 > 来源:owner 09-09 未合并的 `feat/free-pool-verify` 分支(377d017、d9f9622 的 services 部分),按现在的 main 改写。
 
 ## 为什么在客户端测
@@ -164,3 +164,54 @@ interface ProbeDelayResult {
 
 `probe_*` 是应用自身命令(不是插件命令)。本仓库没有声明 app manifest,应用命令默认对主窗口开放,
 不需要在 `src-tauri/capabilities/` 加条目,`pnpm check:caps` 的必需列表不变。
+
+## 界面行为(Issue #57)
+
+免费池页(`src/pages/free-pool.tsx`)在健康状态卡片下面有一张「实测一轮」卡片
+(`src/components/free-pool/free-verify.tsx`)。流程和状态机在 `src/services/free-verify-round.ts`
+(`runVerifyRound(deps, onProgress, signal)`,依赖注入,单测 `src/services/free-verify-round.test.ts`),组件只做展示。
+
+### 状态机
+
+```
+idle → fetching → probing → reporting → done
+           任何一步出错 → error;用户取消 → cancelled
+```
+
+| 阶段        | 做的事                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `fetching`  | 读设置,`fetchFreePool(settings, limit)`;`parsePoolRows` 反解析,得到 total / parsed / skipped |
+| `probing`   | `verifyWithProbe(candidates)`(探针命令,一次调用测完,没有逐条进度)                        |
+| `reporting` | `postVerifyResults(settings, results)`                                                   |
+| `done`      | 显示汇总                                                                                 |
+
+- **一轮测多少条**:下拉选 50 / 100 / 200 / 500(缺省 100),就是 `fetchFreePool` 的 `limit`。
+  每条最多 `timeoutMs`(缺省 5 秒)、并发 8,条数越多越久;想测更多就多跑几轮,服务端每轮独立记账。
+- **空池 / 全部解析不了**:不调探针、不上报,直接 `done`,卡片显示「免费池是空的」或「测了 0 条」。
+- **探针没返回任何结果**:不上报,直接 `done`。
+
+### 汇总
+
+`done` 时卡片显示:拉到多少条(`total`)、测了多少条(`parsed`)、解析不了跳过多少条(`skipped`)、
+通(`ok`)/ 不通(`failed`)各多少;通的节点**延迟中位数**(`medianMs`,偶数个取中间两个平均,取整;
+ok 但没有延迟的不计入);以及服务端返回的轮号(`rounds`,分批时多个)、存下(`saved`)、服务端跳过(`serverSkipped`)。
+
+### 取消
+
+- 拉池和探针阶段显示「取消」按钮;点了立即调用 `probe_stop`(幂等),探针命令以 `PROBE_CANCELLED` 失败,状态变 `cancelled`。
+- 拉池阶段取消:请求本身不中断,回来后不再往下走。
+- 上报阶段**不能取消**(按钮禁用):请求已经发出,等它回来,照常 `done`。
+- 被取消的一轮**不上报任何结果**(没测完的节点不能算"不通")。
+- 没有点取消但探针返回 `PROBE_CANCELLED`(例如应用退出)同样记为 `cancelled`。
+- 离开免费池页时自动取消正在跑的一轮。
+
+### 错误
+
+错误**只显示在这张卡片里**(不弹通知,不影响页面其它卡片),写明是哪一步失败(拉取 / 探针 / 上报)、
+一句人话,以及「详情」(原始错误文字)。文案在 `layout.freePool.verify.*`(zh / en):
+
+- 拉池失败:`FreePoolError.kind` 复用页面已有的 `layout.freePool.errors.<kind>`。
+- 探针失败:`CommandFailure.code`(上文「探针命令 · 错误」的各 code)→ `verify.errors.probe.<code>`,其它异常 → `probe.unknown`。
+- 上报失败:`FreeVerifyError.kind`(上文「错误映射」)→ `verify.errors.report.<kind>`;
+  卡片仍显示已测出的通过数和中位延迟,以及出错前已成功批次的轮号。
+- 其它异常 → `verify.errors.unknown`。

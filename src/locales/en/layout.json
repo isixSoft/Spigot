@@ -218,6 +218,52 @@
       "button": "Publish selected {{count}}",
       "hint": "Publishes the nodes checked in the list below (including ones hidden by search / protocol filter) to the free-published pool. Append only adds; Replace swaps out every node currently in the pool (you will be asked to confirm). The server filters and de-duplicates. Publishing does not change the list on this page.",
       "confirmReplace": "Replace ALL nodes currently in pool \"{{id}}\" with the {{count}} selected nodes?\nThe free nodes in the subscription will change accordingly."
+    },
+    "verify": {
+      "title": "Verify one round",
+      "hint": "Fetches a batch of free nodes, tests each one's latency with a separate probe core, and reports the results to the server for selection. The probe is a separate process and does not touch your current config. A passing node is not automatically safe to use.",
+      "limit": "Nodes this round",
+      "limitOption": "{{count}} nodes",
+      "start": "Start",
+      "cancel": "Cancel",
+      "phases": {
+        "fetching": "Fetching the free pool…",
+        "probing": "Probe is testing {{count}} nodes…",
+        "reporting": "Reporting results…"
+      },
+      "cancelled": "This round was cancelled; no results were reported.",
+      "emptyPool": "The free pool is empty; nothing to test.",
+      "result": "Fetched {{total}}, tested {{parsed}} ({{skipped}} could not be parsed and were skipped): {{ok}} passed, {{failed}} failed.",
+      "median": "Median latency of passing nodes: {{ms}} ms.",
+      "medianNone": "Passing nodes reported no latency.",
+      "server": "Server round {{rounds}}: saved {{saved}}, skipped {{skipped}} (no longer in the pool).",
+      "stage": {
+        "fetch": "Failed to fetch the free pool",
+        "probe": "Probe test failed",
+        "report": "Failed to report results"
+      },
+      "errors": {
+        "unknown": "An unexpected error occurred.",
+        "probe": {
+          "PROBE_INVALID_INPUT": "The nodes sent to the probe are invalid (empty, too many, or duplicate names).",
+          "PROBE_BUSY": "Another verify round is already running. Try again after it finishes.",
+          "PROBE_SETUP_FAILED": "Probe setup failed (no free port, or the temporary config could not be written).",
+          "PROBE_SPAWN_FAILED": "The probe core could not be started (core binary not found).",
+          "PROBE_NOT_READY": "The probe core did not start properly (config rejected or timed out).",
+          "PROBE_CANCELLED": "The probe was cancelled.",
+          "unknown": "The probe hit an unexpected error."
+        },
+        "report": {
+          "noConfig": "Push URL and PUSH_KEY are not set. Fill them in under Settings → Deno Push.",
+          "insecure": "The push URL must be https:// (http://localhost for local debugging). No request was sent.",
+          "network": "Cannot reach the server; results were not reported. Check your network and push URL.",
+          "unauthorized": "The server rejected the key (401). Check that PUSH_KEY matches the server.",
+          "badRequest": "The server rejected the report (400).",
+          "noStorage": "The server has no storage for the free pool (DATABASE_URL not set).",
+          "notDeployed": "The server does not have /free/verify yet. Update the subscription service first.",
+          "http": "The server returned an error."
+        }
+      }
     }
   }
 }

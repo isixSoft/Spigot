@@ -2,7 +2,7 @@
  * free-verify.ts —— 免费池实测的纯逻辑:分享链接反解析、uriHash、结果上报。
  *
  * 规格见 docs/FREE_VERIFY.md。探针内核是 Rust 命令(src-tauri/src/cmd/probe.rs,#56),
- * 这里只有 invoke 的类型封装;界面是后续 Issue。
+ * 这里只有 invoke 的类型封装;一轮的流程在 free-verify-round.ts(#57)。
  * 对应 nodes-sub:
  *   POST /free/verify   routes/free.ts handleFreeVerify
  *   uriHash             free/store.ts hashUri(SHA-256 十六进制,原始字符串,不规范化)
