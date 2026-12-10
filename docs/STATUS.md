@@ -7,7 +7,7 @@
 
 ## 当前目标
 
-- v1.0.2 发布验收清单:由 owner 确认后拆成 Issue。
+- v1.0.2 发布验收清单:见 [docs/RELEASE-v1.0.2.md](RELEASE-v1.0.2.md)(阶段 A,每条已标对应 Issue / PR)。
 
 ## 进行中
 
