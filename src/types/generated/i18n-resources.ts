@@ -709,6 +709,24 @@ export interface TranslationResources {
     settings: {
       components: {
         denoPush: {
+          configByCodeButton: string
+          configByCodeCode: string
+          configByCodeErrors: {
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_code: string
+            invalid_url: string
+            network: string
+            outdated: string
+            rate_limited: string
+            unauthorized: string
+            unavailable: string
+          }
+          configByCodeHint: string
+          configByCodeLabel: string
+          configByCodeService: string
+          configByCodeSuccess: string
           pushUrlInsecure: string
           pushUrlInvalid: string
         }
