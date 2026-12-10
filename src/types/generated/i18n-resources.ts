@@ -208,6 +208,7 @@ export interface TranslationResources {
           empty: string
           errors: {
             http: string
+            insecure: string
             network: string
             no_database: string
             not_configured: string
@@ -707,6 +708,10 @@ export interface TranslationResources {
     }
     settings: {
       components: {
+        denoPush: {
+          pushUrlInsecure: string
+          pushUrlInvalid: string
+        }
         verge: {
           advanced: {
             actions: {

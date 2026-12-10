@@ -73,6 +73,7 @@
       },
       "errors": {
         "not_configured": "Push URL and key are not configured yet.",
+        "insecure": "The push URL must use https:// (http://localhost is allowed for local testing). No request was sent. Fix it in Settings.",
         "unauthorized": "Wrong key (401). Check the push key in Settings.",
         "no_database": "The server has no database configured (503); pools are unavailable.",
         "outdated": "The server is outdated: it does not support /pools yet. Deploy the new subscription service first.",

@@ -104,6 +104,8 @@ const PoolSelector = ({ settings }: Props) => {
     switch (err.code) {
       case 'not_configured':
         return t(`${P}.errors.not_configured`)
+      case 'insecure':
+        return t(`${P}.errors.insecure`)
       case 'unauthorized':
         return t(`${P}.errors.unauthorized`)
       case 'no_database':

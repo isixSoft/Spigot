@@ -73,6 +73,7 @@
       },
       "errors": {
         "not_configured": "还没配好推送地址和密钥。",
+        "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页修改。",
         "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
         "no_database": "服务端没配数据库(503),池列表不可用。",
         "outdated": "服务端没更新:还不支持 /pools,请先部署新版订阅服务。",

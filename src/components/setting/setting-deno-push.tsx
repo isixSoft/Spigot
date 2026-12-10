@@ -10,16 +10,22 @@
  *
  * 保存时机:文本框**失焦时**存,开关**立刻**存。不做"边打字边存" ——
  * 密钥打到一半就被存进去,中途去点推送会拿着半截密钥发请求,报一个看不懂的 401。
+ *
+ * 推送地址存之前过一遍 pushUrlForSave(B-2):不是 https(本机 http 除外)或不是合法网址的,
+ * 显示提示、**不写进设置文件**(文件里保留上一次的地址),其它字段照常保存。
  */
 
 import { Box, TextField, Typography } from '@mui/material'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { Switch } from '@/components/base'
 import {
   DEFAULT_SETTINGS,
   type DenoPushSettings,
+  type EndpointProblem,
   loadSettings,
+  pushUrlForSave,
   saveSettings,
   switchUrlOf,
 } from '@/services/deno-push'
@@ -40,11 +46,17 @@ const NUM_FIELDS = [
 const SettingDenoPush = ({ onError }: Props) => {
   const [s, setS] = useState<DenoPushSettings>(DEFAULT_SETTINGS)
   const [loaded, setLoaded] = useState(false)
+  const { t } = useTranslation()
+  /** 推送地址没通过检查的原因;null = 没问题 */
+  const [urlProblem, setUrlProblem] = useState<EndpointProblem | null>(null)
+  /** 设置文件里现在的推送地址。地址不过关时存它,不存输入框里的 */
+  const savedUrlRef = useRef('')
 
   useEffect(() => {
     loadSettings()
       .then((v) => {
         setS(v)
+        savedUrlRef.current = v.pushUrl
         setLoaded(true)
       })
       .catch(onError)
@@ -52,17 +64,21 @@ const SettingDenoPush = ({ onError }: Props) => {
 
   /** 存盘。数字字段可能是空串或 NaN,统一兜回默认值,避免把坏配置写进去。 */
   const persist = async (next: DenoPushSettings) => {
+    const url = pushUrlForSave(next.pushUrl, savedUrlRef.current)
     const clean: DenoPushSettings = {
       ...next,
       maxNodes: Number(next.maxNodes) || DEFAULT_SETTINGS.maxNodes,
       maxDelay: Number(next.maxDelay) || DEFAULT_SETTINGS.maxDelay,
       minKeep: Number(next.minKeep) || DEFAULT_SETTINGS.minKeep,
-      pushUrl: next.pushUrl.trim(),
+      pushUrl: url.pushUrl,
       pushKey: next.pushKey.trim(),
     }
-    setS(clean)
+    setUrlProblem(url.problem)
+    // 地址不过关时输入框保留用户打的内容(方便改),只是不存
+    setS(url.problem ? { ...clean, pushUrl: next.pushUrl } : clean)
     try {
       await saveSettings(clean)
+      savedUrlRef.current = clean.pushUrl
     } catch (e) {
       onError(e as Error)
     }
@@ -75,9 +91,13 @@ const SettingDenoPush = ({ onError }: Props) => {
       <SettingItem
         label="推送地址"
         secondary={
-          s.pushUrl && !switchUrl
-            ? '这不是一个合法的网址,服务开关会用不了'
-            : '自建订阅服务的 /push 接口'
+          urlProblem === 'insecure'
+            ? t('settings.components.denoPush.pushUrlInsecure')
+            : urlProblem === 'invalid'
+              ? t('settings.components.denoPush.pushUrlInvalid')
+              : s.pushUrl && !switchUrl
+                ? '这不是一个合法的网址,服务开关会用不了'
+                : '自建订阅服务的 /push 接口'
         }
       >
         <TextField
@@ -85,6 +105,7 @@ const SettingDenoPush = ({ onError }: Props) => {
           autoComplete="off"
           sx={{ width: 220 }}
           placeholder="https://你的域名/push"
+          error={urlProblem !== null}
           value={s.pushUrl}
           disabled={!loaded}
           onChange={(e) => setS({ ...s, pushUrl: e.target.value })}
