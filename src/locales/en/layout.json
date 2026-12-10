@@ -153,7 +153,7 @@
   "freePool": {
     "title": "Free Pool",
     "refresh": "Refresh",
-    "readOnlyHint": "Read-only view of the free node pool collected by the subscription server. Nodes here are NOT tested.",
+    "readOnlyHint": "View the free node pool collected by the subscription server, and publish checked nodes to free-published. Nodes here are NOT tested.",
     "health": {
       "title": "Harvest health",
       "ok": "Harvest OK",
@@ -203,6 +203,7 @@
     "poolUnavailable": "Node list unavailable",
     "errors": {
       "noConfig": "Push URL and PUSH_KEY are not configured yet. Fill them in Settings → Deno Push.",
+      "insecure": "The push URL must start with https:// (http://localhost is allowed for local debugging). No request was sent. Fix it in Settings → Deno Push.",
       "unauthorized": "The server rejected the key (401). Check that PUSH_KEY in Settings → Deno Push matches the server.",
       "notDeployed": "The server does not have this endpoint yet (404 or an HTML page was returned). Update the subscription server first.",
       "noStorage": "The server has no storage for the free pool (DATABASE_URL is not configured).",
@@ -210,6 +211,13 @@
       "http": "The server returned an error.",
       "unknown": "Unexpected error.",
       "detail": "Details: {{detail}}"
+    },
+    "publish": {
+      "title": "Publish to free-published",
+      "target": "Target pool: {{id}} (free nodes, listed after paid nodes in the subscription)",
+      "button": "Publish selected {{count}}",
+      "hint": "Publishes the nodes checked in the list below (including ones hidden by search / protocol filter) to the free-published pool. Append only adds; Replace swaps out every node currently in the pool (you will be asked to confirm). The server filters and de-duplicates. Publishing does not change the list on this page.",
+      "confirmReplace": "Replace ALL nodes currently in pool \"{{id}}\" with the {{count}} selected nodes?\nThe free nodes in the subscription will change accordingly."
     }
   }
 }

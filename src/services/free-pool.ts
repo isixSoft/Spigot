@@ -1,8 +1,10 @@
 /**
  * free-pool.ts —— 从 nodes-sub 拉免费节点池,以及"定时抓取是否正常"。
  *
- * 只读:不实测、不推送、不改本机配置。实测留到下一版。
- * 地址跟 /switch 一样从 pushUrl 推出来(同一台服务器换个路径),密钥用同一个 PUSH_KEY。
+ * 查看只读:不实测、不改本机配置。实测留到下一版。
+ * 发布(#30):勾选的节点经 deno-push.ts 的 publishToPool 发布到 free-published 池。
+ * 地址跟 /switch 一样从 pushUrl 推出来(同一台服务器换个路径),密钥用同一个 PUSH_KEY;
+ * 带密钥的请求发出前先过 assertSecureEndpoint(B-2:https,本机 http 例外),不过关不发。
  *
  * 客户端规格见 docs/FREE_POOL.md。对应 nodes-sub:
  *   GET /free/pool?format=json   routes/free.ts handleFreePool
@@ -11,7 +13,15 @@
 
 import { fetch } from '@tauri-apps/plugin-http'
 
-import type { DenoPushSettings } from './deno-push'
+import {
+  assertSecureEndpoint,
+  type DenoPushSettings,
+  InsecureEndpointError,
+  publishToPool,
+  type PublishMode,
+  type PublishNode,
+  type PublishResult,
+} from './deno-push'
 
 /** /free/pool?format=json 的一行。字段跟 nodes-sub free/store.ts 的 toRow 对齐。 */
 export interface FreePoolRow {
@@ -81,6 +91,7 @@ export function serverUrlOf(pushUrl: string, path: string): string | null {
  * 出错的种类。页面按 kind 翻译成人话(中英文),message 只用于日志和排查。
  *
  *   noConfig     还没在设置页填推送地址 / 密钥,根本没发请求
+ *   insecure     推送地址不是 https(本机 http 除外,B-2),根本没发请求
  *   unauthorized 401:密钥不对
  *   notDeployed  404 或返回的不是 JSON(多半是一段 HTML):服务端还没部署这个接口
  *   noStorage    503:服务端没配 DATABASE_URL,免费池没有存储后端
@@ -89,6 +100,7 @@ export function serverUrlOf(pushUrl: string, path: string): string | null {
  */
 export type FreePoolErrorKind =
   | 'noConfig'
+  | 'insecure'
   | 'unauthorized'
   | 'notDeployed'
   | 'noStorage'
@@ -116,6 +128,16 @@ async function getJson<T>(
   const url = serverUrlOf(settings.pushUrl, path)
   if (!url || !settings.pushKey) {
     throw new FreePoolError('noConfig', '还没配好推送地址和密钥(在设置页里填)')
+  }
+  // B-2:密钥只发往 https(本机 http 例外)。deno-push.ts 的 authedFetch 没有导出,
+  // 这里用它同一份检查 assertSecureEndpoint,不过关就不发请求。
+  try {
+    assertSecureEndpoint(url)
+  } catch (e) {
+    if (e instanceof InsecureEndpointError) {
+      throw new FreePoolError('insecure', e.message, e.message)
+    }
+    throw e
   }
   let r: Awaited<ReturnType<typeof fetch>>
   try {
@@ -193,4 +215,49 @@ export function harvestLabel(state: HarvestHealth['state']): {
 /** 复制用:把若干行的分享链接拼成每行一条(跟 /free/pool 默认的 uris 格式一致)。 */
 export function shareLinksOf(rows: readonly Pick<FreePoolRow, 'uri'>[]): string {
   return rows.map((r) => r.uri).join('\n')
+}
+
+// ---------------------------------------------------------------- 发布到 free-published(#30)
+//
+// 规格见 docs/FREE_POOL.md「发布到 free-published」。接口、鉴权、HTTPS 检查、错误分类全部复用
+// P-010 的 publishToPool(docs/AGENT-SPEC.md P-010),这里只定池 id、默认模式和字段映射。
+
+/** 免费节点发布的目标池,固定。 */
+export const FREE_PUBLISHED_POOL_ID = 'free-published'
+
+/** 免费池发布默认追加:免费节点来来去去,整池替换要用户明确选。 */
+export const DEFAULT_FREE_PUBLISH_MODE: PublishMode = 'append'
+
+/** 免费池的行 → 发布用的节点:只发 uri / name / protocol,uri 为空的去掉。 */
+export function toFreePublishNodes(
+  rows: readonly Pick<FreePoolRow, 'uri' | 'name' | 'proto'>[],
+): PublishNode[] {
+  return rows
+    .filter((r) => !!r.uri)
+    .map((r) => ({ uri: r.uri, name: r.name, protocol: r.proto }))
+}
+
+/**
+ * 把勾选的免费节点发布到 free-published。失败抛 deno-push.ts 的 PublishError。
+ * 不改本地列表,调用方也不该因此刷新免费池。
+ */
+export async function publishFreeNodes(
+  settings: DenoPushSettings,
+  rows: readonly Pick<FreePoolRow, 'uri' | 'name' | 'proto'>[],
+  mode: PublishMode = DEFAULT_FREE_PUBLISH_MODE,
+): Promise<PublishResult> {
+  return await publishToPool(settings, FREE_PUBLISHED_POOL_ID, toFreePublishNodes(rows), mode)
+}
+
+/** 发布按钮是否禁用:没有可发布的节点(没勾选或勾选的都没有链接)或正在发布。 */
+export function freePublishDisabled(nodeCount: number, busy: boolean): boolean {
+  return busy || nodeCount <= 0
+}
+
+/** replace 要二次确认(返回确认框参数);append 不确认,返回 null。 */
+export function freePublishConfirmOf(
+  mode: PublishMode,
+  count: number,
+): { id: string; count: number } | null {
+  return mode === 'replace' ? { id: FREE_PUBLISHED_POOL_ID, count } : null
 }

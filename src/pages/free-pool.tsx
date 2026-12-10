@@ -1,12 +1,13 @@
 /**
- * free-pool.tsx —— 「免费池」页:只读查看 nodes-sub 抓到的免费节点池。
+ * free-pool.tsx —— 「免费池」页:查看 nodes-sub 抓到的免费节点池,并把勾选的发布到 free-published。
  *
  *   1. 顶部   定时抓取的健康状态(GET /free/status):颜色 + 一句话 + 最近一轮各源结果,
  *             以及池子总数、协议分布
  *   2. 列表   GET /free/pool?format=json 的节点(虚拟化,几千条不卡)
  *   3. 复制   全部 / 选中的分享链接,每行一条
+ *   4. 发布   选中的节点发布到 free-published 池(#30,components/free-pool/free-publish.tsx)
  *
- * **只读**:不实测、不推送、不改本机配置(实测和多池是下一版的事)。
+ * 不实测、不改本机配置(实测和多池是下一版的事);发布不改变本地列表。
  * 服务地址和密钥复用 Deno Push 的设置(services/deno-push.ts 的 loadSettings),
  * 在设置页的「Deno Push」一节里填,这里不提供编辑。
  *
@@ -30,6 +31,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import { useTranslation } from 'react-i18next'
 
 import { BasePage } from '@/components/base'
+import FreePublish from '@/components/free-pool/free-publish'
 import FreePoolTable from '@/components/free-pool/pool-table'
 import { loadSettings } from '@/services/deno-push'
 import {
@@ -250,73 +252,76 @@ const FreePoolPage = () => {
     if (!pool) return null
     if (!pool.ok) return renderError(pool.error, t('layout.freePool.poolUnavailable'))
     return (
-      <Card variant="outlined" sx={{ p: 1.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1 }}>
-          <TextField
-            size="small"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('layout.freePool.filter')}
-            sx={{ minWidth: 220 }}
-          />
-          <TextField
-            select
-            size="small"
-            value={proto}
-            onChange={(e) => setProto(e.target.value)}
-            sx={{ minWidth: 130 }}
-          >
-            <MenuItem value="">{t('layout.freePool.allProtos')}</MenuItem>
-            {protos.map((p) => (
-              <MenuItem key={p} value={p}>
-                {p}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Button
-            size="small"
-            onClick={() => setChosen(new Set(shown.map((n) => n.uriHash)))}
-            disabled={!shown.length}
-          >
-            {t('layout.freePool.selectAll')}
-          </Button>
-          <Button size="small" onClick={() => setChosen(new Set())} disabled={!chosen.size}>
-            {t('layout.freePool.clearSelection')}
-          </Button>
-          <Typography variant="body2" sx={{ opacity: 0.8 }}>
-            {t('layout.freePool.selected', { count: chosen.size })}
+      <>
+        <FreePublish rows={chosenRows} />
+        <Card variant="outlined" sx={{ p: 1.5 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1 }}>
+            <TextField
+              size="small"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('layout.freePool.filter')}
+              sx={{ minWidth: 220 }}
+            />
+            <TextField
+              select
+              size="small"
+              value={proto}
+              onChange={(e) => setProto(e.target.value)}
+              sx={{ minWidth: 130 }}
+            >
+              <MenuItem value="">{t('layout.freePool.allProtos')}</MenuItem>
+              {protos.map((p) => (
+                <MenuItem key={p} value={p}>
+                  {p}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Button
+              size="small"
+              onClick={() => setChosen(new Set(shown.map((n) => n.uriHash)))}
+              disabled={!shown.length}
+            >
+              {t('layout.freePool.selectAll')}
+            </Button>
+            <Button size="small" onClick={() => setChosen(new Set())} disabled={!chosen.size}>
+              {t('layout.freePool.clearSelection')}
+            </Button>
+            <Typography variant="body2" sx={{ opacity: 0.8 }}>
+              {t('layout.freePool.selected', { count: chosen.size })}
+            </Typography>
+            <Box sx={{ flex: 1 }} />
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<ContentCopyRounded />}
+              onClick={() => void copy(chosenRows)}
+              disabled={!chosenRows.length}
+            >
+              {t('layout.freePool.copySelected')}
+            </Button>
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<ContentCopyRounded />}
+              onClick={() => void copy(nodes)}
+              disabled={!nodes.length}
+            >
+              {t('layout.freePool.copyAll')}
+            </Button>
+          </Box>
+          <Typography variant="caption" component="div" sx={{ mb: 1, opacity: 0.7 }}>
+            {t('layout.freePool.summary.listed', { count: pool.data.count })}
           </Typography>
-          <Box sx={{ flex: 1 }} />
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<ContentCopyRounded />}
-            onClick={() => void copy(chosenRows)}
-            disabled={!chosenRows.length}
-          >
-            {t('layout.freePool.copySelected')}
-          </Button>
-          <Button
-            size="small"
-            variant="contained"
-            startIcon={<ContentCopyRounded />}
-            onClick={() => void copy(nodes)}
-            disabled={!nodes.length}
-          >
-            {t('layout.freePool.copyAll')}
-          </Button>
-        </Box>
-        <Typography variant="caption" component="div" sx={{ mb: 1, opacity: 0.7 }}>
-          {t('layout.freePool.summary.listed', { count: pool.data.count })}
-        </Typography>
-        {nodes.length ? (
-          <FreePoolTable rows={shown} chosen={chosen} onToggle={onToggle} />
-        ) : (
-          <Typography variant="body2" sx={{ py: 4, textAlign: 'center', opacity: 0.7 }}>
-            {t('layout.freePool.emptyList')}
-          </Typography>
-        )}
-      </Card>
+          {nodes.length ? (
+            <FreePoolTable rows={shown} chosen={chosen} onToggle={onToggle} />
+          ) : (
+            <Typography variant="body2" sx={{ py: 4, textAlign: 'center', opacity: 0.7 }}>
+              {t('layout.freePool.emptyList')}
+            </Typography>
+          )}
+        </Card>
+      </>
     )
   }
 
