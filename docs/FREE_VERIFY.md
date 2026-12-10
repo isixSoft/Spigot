@@ -33,8 +33,12 @@ Deno Deploy 上没有代理内核,拨不了节点;服务端只能记"这条链�
 - 请求体:
 
   ```json
-  { "results": [ { "uriHash": "<64 位小写十六进制>", "ok": true, "latencyMs": 240 },
-                 { "uriHash": "<64 位小写十六进制>", "ok": false, "err": "timeout" } ] }
+  {
+    "results": [
+      { "uriHash": "<64 位小写十六进制>", "ok": true, "latencyMs": 240 },
+      { "uriHash": "<64 位小写十六进制>", "ok": false, "err": "timeout" }
+    ]
+  }
   ```
 
   服务端校验顺序(先鉴权,再方法,再请求体,最后存储后端):
@@ -43,6 +47,7 @@ Deno Deploy 上没有代理内核,拨不了节点;服务端只能记"这条链�
   - 不是合法 JSON / 没有 `results` 数组 / `results` 为空 / 超过 **10000** 条 → `400 {"error": "..."}`
   - 第 i 条 `uriHash` 不是 `^[0-9a-f]{64}$`、`ok` 不是布尔、`latencyMs` 不是非负有限数字(可为 null/缺省)→ `400`
   - 没配 `DATABASE_URL` → `503 {"error": "未配置 DATABASE_URL,免费池没有存储后端"}`(请求体合法时才会走到这里)
+
 - 成功响应 `200`:
 
   ```json
@@ -63,7 +68,7 @@ Deno Deploy 上没有代理内核,拨不了节点;服务端只能记"这条链�
 与 nodes-sub `free/store.ts` 的 `hashUri` 一致:
 
 ```ts
-hex(SHA-256(UTF-8(uri)))   // 64 位小写十六进制
+hex(SHA - 256(UTF - 8(uri))); // 64 位小写十六进制
 ```
 
 - 对**原始字符串**算,不 trim、不做大小写折叠、不去掉 `#name`。(`pool_store.ts` 里同名的 `hashUri` 是付费池的,
@@ -77,16 +82,16 @@ hex(SHA-256(UTF-8(uri)))   // 64 位小写十六进制
 
 `postVerifyResults` 失败抛 `FreeVerifyError`,`kind` 供界面翻译成人话,`message`/`detail` 只用于日志:
 
-| kind | 触发 |
-| --- | --- |
-| `noConfig` | 没填推送地址或密钥 / 地址拼不出 URL,没发请求 |
-| `insecure` | `authedFetch` 抛 `InsecureEndpointError`(不是 https 且不是本机),没发请求 |
-| `network` | 请求没发出去或没收到回应(断网、DNS、超时、证书) |
-| `unauthorized` | 401:密钥不对 |
-| `badRequest` | 400:请求体被服务端拒绝,`detail` 是服务端 `error` 文字(指出第几条错在哪) |
-| `noStorage` | 503:服务端没配 `DATABASE_URL` |
-| `notDeployed` | 404,或 200 但返回的不是 JSON(服务端还没这个接口,落到默认页面) |
-| `http` | 其它 HTTP 状态 |
+| kind           | 触发                                                                     |
+| -------------- | ------------------------------------------------------------------------ |
+| `noConfig`     | 没填推送地址或密钥 / 地址拼不出 URL,没发请求                             |
+| `insecure`     | `authedFetch` 抛 `InsecureEndpointError`(不是 https 且不是本机),没发请求 |
+| `network`      | 请求没发出去或没收到回应(断网、DNS、超时、证书)                          |
+| `unauthorized` | 401:密钥不对                                                             |
+| `badRequest`   | 400:请求体被服务端拒绝,`detail` 是服务端 `error` 文字(指出第几条错在哪)  |
+| `noStorage`    | 503:服务端没配 `DATABASE_URL`                                            |
+| `notDeployed`  | 404,或 200 但返回的不是 JSON(服务端还没这个接口,落到默认页面)            |
+| `http`         | 其它 HTTP 状态                                                           |
 
 ## 反解析支持范围
 
