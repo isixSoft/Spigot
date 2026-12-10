@@ -4,17 +4,15 @@
  * 查看只读:不实测、不改本机配置。实测留到下一版。
  * 发布(#30):勾选的节点经 deno-push.ts 的 publishToPool 发布到 free-published 池。
  * 地址跟 /switch 一样从 pushUrl 推出来(同一台服务器换个路径),密钥用同一个 PUSH_KEY;
- * 带密钥的请求发出前先过 assertSecureEndpoint(B-2:https,本机 http 例外),不过关不发。
+ * 带密钥的请求统一走 deno-push.ts 的 authedFetch(B-2:https,本机 http 例外),不过关不发。
  *
  * 客户端规格见 docs/FREE_POOL.md。对应 nodes-sub:
  *   GET /free/pool?format=json   routes/free.ts handleFreePool
  *   GET /free/status             routes/free.ts handleFreeStatus(新接口)
  */
 
-import { fetch } from '@tauri-apps/plugin-http'
-
 import {
-  assertSecureEndpoint,
+  authedFetch,
   type DenoPushSettings,
   InsecureEndpointError,
   publishToPool,
@@ -129,23 +127,14 @@ async function getJson<T>(
   if (!url || !settings.pushKey) {
     throw new FreePoolError('noConfig', '还没配好推送地址和密钥(在设置页里填)')
   }
-  // B-2:密钥只发往 https(本机 http 例外)。deno-push.ts 的 authedFetch 没有导出,
-  // 这里用它同一份检查 assertSecureEndpoint,不过关就不发请求。
+  // B-2:带密钥的请求统一走 deno-push.ts 的 authedFetch(https,本机 http 例外;不过关不发)。
+  let r: Response
   try {
-    assertSecureEndpoint(url)
+    r = await authedFetch(url, settings.pushKey, { connectTimeout: 20000 })
   } catch (e) {
     if (e instanceof InsecureEndpointError) {
       throw new FreePoolError('insecure', e.message, e.message)
     }
-    throw e
-  }
-  let r: Awaited<ReturnType<typeof fetch>>
-  try {
-    r = await fetch(url, {
-      headers: { authorization: `Bearer ${settings.pushKey}` },
-      connectTimeout: 20000,
-    })
-  } catch (e) {
     throw new FreePoolError('network', `连不上服务器: ${String(e)}`, String(e))
   }
   if (!r.ok) {

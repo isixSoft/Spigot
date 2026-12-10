@@ -4,7 +4,7 @@ import { beforeEach, test, vi } from 'vitest'
 
 const fetchMock = vi.fn()
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: (...a: unknown[]) => fetchMock(...a) }))
-// free-pool.ts 用到 deno-push.ts 的 assertSecureEndpoint(B-2)和 publishToPool(#30),
+// free-pool.ts 用到 deno-push.ts 的 authedFetch(B-2)和 publishToPool(#30),
 // 用真实实现;它们发请求也走上面 mock 掉的 plugin-http。
 
 const {

@@ -16,9 +16,9 @@
 
 - 地址:由 `pushUrl` 推出同一台服务器上的路径(`new URL('/free/status', pushUrl)`)。
 - 鉴权:`Authorization: Bearer <PUSH_KEY>`,与 `/push` 同一个密钥。
-- HTTPS(B-2,见 `docs/AGENT-SPEC.md`):带密钥的请求发出前先过 `assertSecureEndpoint`——
+- HTTPS(B-2,见 `docs/AGENT-SPEC.md`):带密钥的请求统一走 deno-push.ts 的 `authedFetch`(内部先过 `assertSecureEndpoint`)——
   只放行 `https://` 和本机 `http://localhost` / `127.0.0.1` / `[::1]`;不过关**不发请求**,
-  报 `insecure`(提示去设置页改成 https)。这一条是 PR 37 留下的遗留项,#30 补上。
+  报 `insecure`(提示去设置页改成 https)。这一条是 PR 37 留下的遗留项,#30 补上检查,#44 统一到 authedFetch。
 
 ## 用到的服务端接口(以 nodes-sub 服务端代码为准)
 
