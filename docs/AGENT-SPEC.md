@@ -229,3 +229,36 @@ Issue #28。服务端契约以 nodes-sub `docs/CONFIG_AUTH_CODE.md` 和 `routes/
   | `network` | 连不上 |
 - **访问码不落盘**:不写设置文件、不进任何本地存储;错误对象的 message、日志和界面提示里不出现访问码和 pushKey
   (错误 message 只带状态码,不带返回体)。成功后输入框清空。
+
+---
+
+## P-010 — 付费节点发布到池(`POST /pools/{poolId}/publish`)
+
+Issue #29。服务端以 nodes-sub `routes/pools.ts`(`parsePublishBody`、`poolStoreErrorToResponse`)为准;本节只记客户端约定。
+
+- 地址:`POST <pushUrl 同源>/pools/{poolId}/publish`(`publishUrlOf`),`poolId` 用 `encodeURIComponent` 编码。
+  带 `Authorization: Bearer <PUSH_KEY>`,走 `authedFetch`(B-2:https,本机 http 例外;不过关不发请求)。
+- 目标池:P-009a 池卡片里选中的 `poolId`。池列表还没拉到(或拉取失败)时不能发布。
+- 请求体(`content-type: application/json`):
+  `{ "mode": "replace" | "append", "batchTag": "spigot-<ISO 时间>", "nodes": [{ "uri", "name", "protocol" }] }`。
+  `nodes` 是节点表里**当前勾选、能转成分享链接**的行,字段对应服务端 `PoolNodeInput`;
+  不截断到 `maxNodes`、不加 /push 那个时间戳标记节点(那是 /push 的约定)。服务端会按池的 URL 过滤规则过滤、去重。
+- 模式默认 `replace`。`replace` 前必须二次确认,确认框写明目标池、将被替换的现有条数(取池列表里该池的 `nodeCount`)和将发布的条数;
+  `append` 不弹确认。
+- 成功(200):`{ ok, poolId, mode, received, published, skipped, deduped, filtered, updatedAt }`。
+  计数字段不是数字时按 0 处理。界面显示 received / published / skipped / deduped / filtered,并刷新池列表(nodeCount 会变)。
+- 失败(`PublishError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `not_configured` | 推送地址或密钥没填(不发请求) |
+  | `invalid_pool` | poolId 为空(不发请求) |
+  | `insecure` | 推送地址不是 https(本机 http 除外)或不是合法网址(不发请求) |
+  | `bad_request` | 400(请求体 / poolId / nodes 不合法),附服务端 `error` |
+  | `unauthorized` | 401,密钥不对 |
+  | `pool_not_found` | 404 且返回 JSON 的 `error` 不是 `Not Found`(服务端 `pool_not_found`) |
+  | `outdated` | 返回 HTML、405,或 404 且 `error` 为 `Not Found` / 不是 JSON:服务端还没有 publish 接口 |
+  | `no_database` | 503,服务端没配 DATABASE_URL |
+  | `bad_response` | 200 但不是 JSON |
+  | `http` | 其它 HTTP 错误(含 500) |
+  | `network` | 连不上 |
+- 原来的「推送选中」(`/push`)不变,两者互不影响。

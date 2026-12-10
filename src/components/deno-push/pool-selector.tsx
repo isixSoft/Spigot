@@ -8,7 +8,9 @@
  * **失败只在这张卡片里显示。** 拉不到池列表(旧服务端、没配数据库、密钥错、断网)
  * 不弹全局错误、不往外抛,页面其它功能(扫描、推送、服务开关)照常可用。
  *
- * 本组件不发布、不改池;选中的池目前只是记住,推送仍走原来的 /push。
+ * 本组件不发布、不改池。选中的池通过 onPoolChange 交给页面,作为「发布到池」(P-010,
+ * pool-publish.tsx)的目标;refreshToken 变了就重新拉一次(发布后 nodeCount 会变)。
+ * 原来的「推送选中」仍走 /push。
  */
 
 import { RefreshRounded } from '@mui/icons-material'
@@ -40,6 +42,10 @@ import {
 
 interface Props {
   settings: DenoPushSettings
+  /** 选中的池(含 nodeCount)。列表没拉到时是 null */
+  onPoolChange?: (pool: PoolView | null) => void
+  /** 变了就重新拉池列表 */
+  refreshToken?: number
 }
 
 type LoadState =
@@ -54,7 +60,7 @@ function formatTime(s: string): string {
   return Number.isNaN(d.getTime()) ? s || '-' : d.toLocaleString()
 }
 
-const PoolSelector = ({ settings }: Props) => {
+const PoolSelector = ({ settings, onPoolChange, refreshToken = 0 }: Props) => {
   const { t } = useTranslation()
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
   const [selected, setSelected] = useState(settings.poolId || DEFAULT_POOL_ID)
@@ -85,7 +91,7 @@ const PoolSelector = ({ settings }: Props) => {
 
   useEffect(() => {
     void load()
-  }, [load])
+  }, [load, refreshToken])
 
   const choose = async (id: string) => {
     if (id === selected) return
@@ -122,6 +128,10 @@ const PoolSelector = ({ settings }: Props) => {
   const yesNo = (v: boolean) => (v ? t(`${P}.yes`) : t(`${P}.no`))
   const current =
     state.kind === 'ok' ? state.pools.find((p) => p.id === selected) : undefined
+
+  useEffect(() => {
+    onPoolChange?.(current ?? null)
+  }, [current, onPoolChange])
 
   return (
     <Card sx={{ p: 2, mb: 1.5 }}>

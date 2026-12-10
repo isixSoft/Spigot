@@ -226,6 +226,33 @@ export interface TranslationResources {
           title: string
           yes: string
         }
+        denoPushPublish: {
+          confirmReplace: string
+          errors: {
+            bad_request: string
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_pool: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            pool_not_found: string
+            unauthorized: string
+          }
+          hint: string
+          mode: string
+          modes: {
+            append: string
+            replace: string
+          }
+          noPool: string
+          publish: string
+          result: string
+          target: string
+          title: string
+        }
         navigation: {
           menu: {
             collapseNavBar: string

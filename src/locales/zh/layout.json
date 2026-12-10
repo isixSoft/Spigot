@@ -52,7 +52,7 @@
     },
     "denoPushPools": {
       "title": "订阅池",
-      "hint": "只读:这里只看服务器上有哪些池、选一个记住。推送仍然走原来的「推送选中」,不会改动任何池。",
+      "hint": "服务器上有哪些池;点一行选中并记住,下面的「发布到池」会发布到选中的池。原来的「推送选中」仍走 /push,不改动池。",
       "refresh": "刷新池列表",
       "loading": "正在读取池列表…",
       "empty": "服务器上还没有任何池。",
@@ -81,6 +81,33 @@
         "network": "连不上服务器:{{detail}}"
       },
       "failedNote": "池列表读取失败不影响下面的扫描和推送。"
+    },
+    "denoPushPublish": {
+      "title": "发布到池",
+      "target": "目标:{{name}}({{id}}),现有 {{existing}} 条",
+      "noPool": "池列表还没读到,不能发布。",
+      "mode": "模式",
+      "modes": {
+        "replace": "替换(replace)",
+        "append": "追加(append)"
+      },
+      "publish": "发布选中 {{count}}",
+      "hint": "把下面节点表里勾选的节点发布到上面选中的池。替换会用这批节点整体换掉池里现有的节点(发布前会再确认一次);追加只新增。服务端会按池的过滤规则过滤并去重。",
+      "confirmReplace": "替换池「{{name}}」({{id}})里现有的 {{existing}} 条节点,换成这次选中的 {{count}} 条?\n订阅这个池的链接会随之变化。",
+      "result": "已发布到 {{id}}({{mode}}):收到 {{received}},写入 {{published}},跳过 {{skipped}},重复 {{deduped}},被过滤 {{filtered}}。",
+      "errors": {
+        "not_configured": "还没配好推送地址和密钥。",
+        "invalid_pool": "没有选中池。",
+        "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。请到设置页修改。",
+        "bad_request": "服务端拒绝了请求(400):{{detail}}",
+        "unauthorized": "密钥不对(401),请到设置页检查推送密钥。",
+        "pool_not_found": "池「{{id}}」在服务端不存在(404),请刷新池列表重新选择。",
+        "outdated": "服务端没更新:还不支持发布到池,请先部署新版订阅服务。",
+        "no_database": "服务端没配数据库(503),不能发布到池。",
+        "bad_response": "服务端返回的内容看不懂(不是 JSON)。",
+        "http": "发布失败:{{detail}}",
+        "network": "连不上服务器:{{detail}}"
+      }
     }
   },
   "feedback": {
