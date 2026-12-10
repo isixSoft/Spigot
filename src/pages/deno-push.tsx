@@ -40,6 +40,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 
 import { BasePage } from '@/components/base'
 import NodeTable from '@/components/deno-push/node-table'
+import PoolFilterEditor from '@/components/deno-push/pool-filter-editor'
 import PoolPublish from '@/components/deno-push/pool-publish'
 import PoolSelector from '@/components/deno-push/pool-selector'
 import {
@@ -63,6 +64,7 @@ import {
   type ServiceState,
   setServiceState,
   testReach,
+  toPublishNodes,
 } from '@/services/deno-push'
 import { showNotice } from '@/services/notice-service'
 
@@ -169,6 +171,8 @@ const DenoPushPage = () => {
     })
   }, [remote])
   const chosenRows = useMemo(() => rows.filter((r) => chosen.has(r.name) && pushable(r)), [rows, chosen])
+  // 「发布到池」将要发送的节点,过滤规则卡片用它预览(P-012)
+  const publishNodes = useMemo(() => toPublishNodes(chosenRows), [chosenRows])
 
   // ---------------- 动作 ----------------
 
@@ -351,6 +355,15 @@ const DenoPushPage = () => {
 
       {/* ---- 订阅池(P-009a)。拉取失败只在这张卡片里显示,不影响下面 ---- */}
       <PoolSelector settings={settings} onPoolChange={setPool} refreshToken={poolRefresh} />
+
+      {/* ---- 过滤规则(P-012):编辑选中池的 include/exclude,并预览下面发布会过滤多少条 ---- */}
+      <PoolFilterEditor
+        settings={settings}
+        pool={pool}
+        nodes={publishNodes}
+        disabled={!!busy}
+        onSaved={onPublished}
+      />
 
       {/* ---- 发布到池(P-010)。失败只在这张卡片里显示,原来的 /push 不受影响 ---- */}
       <PoolPublish
