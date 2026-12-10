@@ -13,14 +13,32 @@
 
 | Issue | 内容 | 负责 | 状态 |
 | --- | --- | --- | --- |
-| #26 | P-009a 多池列表与选择(Deno Push 页,只读) | Claude | PR 已开,待审查;依赖 PR 32 先合 |
-| #27 | B-2 带 PUSH_KEY 的请求只发到 HTTPS(本机 http 例外) | Claude | PR 已开,待审查;依赖 PR 32、PR 36 先合 |
-| #28 | P-009c 访问码换配置(设置页 /config 客户端) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37 先合 |
-| #29 | P-010 付费节点发布到池(Deno Push 页「发布到池」,POST /pools/{poolId}/publish) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37、PR 39 先合 |
-| #20 | 免费池页面(只读) | Claude | PR 已开;等 nodes-sub PR 37 上线后 owner 在 Windows 构建产物里截图验收 |
-| #30 | P-011 免费候选发布到 free-published(免费池页「发布到 free-published」,默认 append) | Claude | PR 已开,待审查;依赖 PR 32、PR 34、PR 36、PR 37、PR 39、PR 40 先合 |
-| #31 | P-012 池过滤规则编辑 + 发布预览计数(Deno Push 页「过滤规则」,PATCH /pools/{poolId}) | Claude | PR 已开,待审查;依赖 PR 32、36、37、39、40 先合;服务端 PATCH 在 nodes-sub PR 45 |
-| #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试(mock /push、/switch) | Claude | PR 已开,待审查;M1.1/M1.2 勾选已更新 |
+| #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试(mock /push、/switch) | Claude | PR 52 已开,待 owner 合并 |
+| #50 | AGENT-SPEC M2 T5:合成节点列表 fixture + 离线解析 | Claude | PR 51 已开,先合 PR 52 |
+| #53 | 本页跟上实际状态 | Claude | 本 PR,先合 PR 52、51 |
+
+## 等 owner
+
+- #20 免费池页面:代码已合(PR 34);等 nodes-sub PR 37(`/free/status`)上线后,在 Windows 构建产物里截图验收。
+- AGENT-SPEC BUG-M2-001:`scripts/` 下加节点源地址配置;加好之前 M2 不算 done,T6 在线探测不做。
+- AGENT-SPEC T7:真机 Deno 冒烟。
+- 「开启 auto-merge」工作流缺 github-token,每个 PR 都失败(不是必需检查)。
+
+## 最近完成(已合并到 main)
+
+| Issue | 内容 | PR |
+| --- | --- | --- |
+| #26 | P-009a 多池列表与选择(只读) | 36 |
+| #27 | B-2 带 PUSH_KEY 的请求只发到 HTTPS | 37 |
+| #28 | P-009c 访问码换配置(/config 客户端) | 39 |
+| #29 | P-010 付费节点发布到池 | 40 |
+| #30 | P-011 免费候选发布到 free-published | 41 |
+| #31 | P-012 池过滤规则编辑 + 发布预览计数 | 42 |
+| #20 | 免费池页面(只读) | 34 |
+| #19 | 删除不再使用的 crates/clash-verge-* | 33 |
+| #21 / #22 | v1.0.2 发布验收清单、MODIFICATIONS 补充 | 35、38 |
+| #25 | 清掉 main 上 4 条 eslint 告警 | 32 |
+| #43 / #44 | portable.mjs 回退程序名;free-pool.ts 走 authedFetch | 47、48 |
 
 ## 已知问题
 
