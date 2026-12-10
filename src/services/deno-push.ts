@@ -151,8 +151,11 @@ export interface ClashProxy {
   [k: string]: unknown
 }
 
-/** 能转成分享链接的协议。其余的(hysteria2/tuic/wireguard…)Deno 端的转换器不认,直接跳过。 */
-const SUPPORTED = ['vless', 'anytls', 'trojan', 'vmess', 'ss'] as const
+/**
+ * 能转成分享链接的协议。其余的(hysteria2/tuic/wireguard…)Deno 端的转换器不认,直接跳过。
+ * 导出给 node-list.ts 的 parseNodeList 共用,两边认的协议必须是同一份。
+ */
+export const SUPPORTED = ['vless', 'anytls', 'trojan', 'vmess', 'ss'] as const
 /**
  * 轮转顺序。vless 放最前是因为它在目标客户端里兼容性最好;
  * anytls 最窄(v2rayN 之外的 base64 客户端、Surge 都不支持),放最后。

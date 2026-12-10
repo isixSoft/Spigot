@@ -1,0 +1,23 @@
+# 合成的节点列表 fixture(Issue #50 / AGENT-SPEC M2 T5)。
+# 全部是假数据:主机只用 example.com、RFC 5737(192.0.2.0/24、198.51.100.0/24、203.0.113.0/24)
+# 和 RFC 3849(2001:db8::/32)保留地址;UUID、密码都是编的。不是真实节点,也不对应任何抓取地址。
+
+vless://00000000-0000-4000-8000-000000000001@node1.example.com:443?encryption=none&security=tls&sni=node1.example.com&type=tcp#US-Example-01
+trojan://fake-password-2@192.0.2.10:443?sni=node2.example.com#%F0%9F%87%BA%F0%9F%87%B8%20%E7%BE%8E%E5%9B%BD%2002
+   
+  # 缩进的注释行也要跳过
+anytls://fake-password-3@198.51.100.20:8443?sni=node3.example.com#JP-Example-03
+# 下面这条 vmess 没有 # 名字(vmess 分享链接的名字在 base64 JSON 里,ps 为空)
+vmess://eyJ2IjoiMiIsInBzIjoiIiwiYWRkIjoibm9kZTQuZXhhbXBsZS5jb20iLCJwb3J0IjoiNDQzIiwiaWQiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDQiLCJhaWQiOiIwIiwibmV0Ijoid3MiLCJ0eXBlIjoibm9uZSIsImhvc3QiOiJub2RlNC5leGFtcGxlLmNvbSIsInBhdGgiOiIvd3MiLCJ0bHMiOiJ0bHMifQ==
+# 下面这条 ss 的 # 后面是空的
+ss://YWVzLTI1Ni1nY206ZmFrZS1wYXNzd29yZC01@203.0.113.30:8388#
+
+# 不支持的协议:应当被跳过
+hysteria2://fake-password-x@198.51.100.40:443?sni=node-x.example.com#HY2-Example
+ssr://ZmFrZS1zc3ItbGluZQ
+tuic://00000000-0000-4000-8000-0000000000ff:fake-password-y@192.0.2.50:443#TUIC-Example
+这一行不是链接
+
+vless://00000000-0000-4000-8000-000000000006@[2001:db8::1]:443?encryption=none&security=none&type=tcp#SG-Example-06
+# 名字里有不成对的 %,decodeURIComponent 会抛错,nameOfUri 应退回原样
+trojan://fake-password-7@203.0.113.70:443?sni=node7.example.com#US-100%-bad
