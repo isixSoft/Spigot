@@ -1,7 +1,8 @@
 /**
  * free-verify.ts —— 免费池实测的纯逻辑:分享链接反解析、uriHash、结果上报。
  *
- * 规格见 docs/FREE_VERIFY.md。不含探针内核(Rust)和界面,那是后续 Issue。
+ * 规格见 docs/FREE_VERIFY.md。探针内核是 Rust 命令(src-tauri/src/cmd/probe.rs,#56),
+ * 这里只有 invoke 的类型封装;界面是后续 Issue。
  * 对应 nodes-sub:
  *   POST /free/verify   routes/free.ts handleFreeVerify
  *   uriHash             free/store.ts hashUri(SHA-256 十六进制,原始字符串,不规范化)
@@ -9,6 +10,8 @@
  * 移植自 owner 09-09 未合并的 feat/free-pool-verify(377d017、d9f9622),
  * 请求改走 deno-push.ts 的 authedFetch(B-2),错误改成结构化的 FreeVerifyError。
  */
+
+import { invoke } from "@tauri-apps/api/core";
 
 import {
   authedFetch,
@@ -499,4 +502,85 @@ export async function postVerifyResults(
     summary.skipped += resp.skipped ?? 0;
   }
   return summary;
+}
+
+// ---------------------------------------------------------------- 探针命令(Rust,#56)
+
+/** probe_verify_proxies 的可选参数;缺省值和范围见 docs/FREE_VERIFY.md「探针命令」。 */
+export interface ProbeOptions {
+  /** 测速地址,只接受 http/https。缺省 http://cp.cloudflare.com/generate_204。 */
+  testUrl?: string;
+  /** 单个节点超时,毫秒。缺省 5000,夹到 1000..30000。 */
+  timeoutMs?: number;
+  /** 同时测几个。缺省 8,夹到 1..32。 */
+  concurrency?: number;
+}
+
+/** 探针对一个节点的结果。name 是入参里的节点名。 */
+export interface ProbeDelayResult {
+  name: string;
+  ok: boolean;
+  latencyMs?: number;
+  /** timeout / unreachable / not_found / bad_response / http_<status> / probe_request_failed: ... */
+  err?: string;
+}
+
+/** 探针命令失败时 reject 的 CommandFailure.code。 */
+export type ProbeErrorCode =
+  | "PROBE_INVALID_INPUT"
+  | "PROBE_BUSY"
+  | "PROBE_SETUP_FAILED"
+  | "PROBE_SPAWN_FAILED"
+  | "PROBE_NOT_READY"
+  | "PROBE_CANCELLED";
+
+/**
+ * 用临时探针 mihomo 测一批节点(1..5000 个,名字唯一),测完 Rust 侧自己杀进程、删临时目录。
+ * 不碰用户主内核。返回与入参同序。失败 reject `{ code: ProbeErrorCode, detail }`。
+ */
+export function probeVerifyProxies(
+  proxies: readonly ClashProxy[],
+  options?: ProbeOptions,
+): Promise<ProbeDelayResult[]> {
+  return invoke<ProbeDelayResult[]>("probe_verify_proxies", {
+    proxies,
+    options: options ?? null,
+  });
+}
+
+/** 取消正在跑的探针。幂等,可放在 finally 里。 */
+export function probeStop(): Promise<void> {
+  return invoke<void>("probe_stop");
+}
+
+/** 探针是否在跑。 */
+export function probeRunning(): Promise<boolean> {
+  return invoke<boolean>("probe_running");
+}
+
+/**
+ * parsePoolRows 产出的待测节点 → 探针 → VerifyResult[](可直接交给 postVerifyResults)。
+ * 按节点名映射回 uriHash;探针没返回的节点不产出结果。空数组不调用命令。
+ */
+export async function verifyWithProbe(
+  candidates: readonly VerifyCandidate[],
+  options?: ProbeOptions,
+): Promise<VerifyResult[]> {
+  if (candidates.length === 0) return [];
+  const byName = new Map(candidates.map((c) => [c.proxy.name, c.uriHash]));
+  const raw = await probeVerifyProxies(
+    candidates.map((c) => c.proxy),
+    options,
+  );
+  const out: VerifyResult[] = [];
+  for (const r of raw) {
+    const uriHash = byName.get(r.name);
+    if (!uriHash) continue;
+    out.push(
+      r.ok
+        ? { uriHash, ok: true, latencyMs: r.latencyMs ?? null }
+        : { uriHash, ok: false, err: r.err ?? "unknown" },
+    );
+  }
+  return out;
 }

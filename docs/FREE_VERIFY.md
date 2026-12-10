@@ -1,7 +1,7 @@
 # 免费池实测——客户端规格
 
 > 对应 Issue #55(纯逻辑:分享链接反解析、`uriHash`、上报)。实现:`src/services/free-verify.ts`,
-> 单测 `src/services/free-verify.test.ts`。探针内核(Rust)和界面是后续 Issue,本文先把它们要用的契约定下来。
+> 单测 `src/services/free-verify.test.ts`。探针命令(Rust)见下文「探针命令」(Issue #56);界面是后续 Issue。
 > 来源:owner 09-09 未合并的 `feat/free-pool-verify` 分支(377d017、d9f9622 的 services 部分),按现在的 main 改写。
 
 ## 为什么在客户端测
@@ -18,8 +18,9 @@ Deno Deploy 上没有代理内核,拨不了节点;服务端只能记"这条链�
    硬塞一个残缺节点进去只会得到"测了,不通",那是污染数据。
    节点名一律改成 `checkName(uriHash)` = `chk-<uriHash 前 12 位>`:抓来的名字什么字符都有,
    还可能和用户自己的节点重名(mihomo 遇到重名拒绝加载整份配置);测完用 `hashOfCheckName(name)` 映射回 `uriHash`。
-3. **探针内核测**(后续 Issue,Rust):用独立的探针 mihomo 进程加载这批节点逐个测延迟,不改用户配置。
-   每个节点产出一条 `VerifyResult`:`{ uriHash, ok, latencyMs?, err? }`。
+3. **探针内核测**(Issue #56,Rust 命令 `probe_verify_proxies`,见下文「探针命令」):用独立的探针 mihomo
+   进程加载这批节点逐个测延迟,不改用户配置。前端封装 `verifyWithProbe(candidates, options)`
+   把探针结果按 `checkName` 映射回 `uriHash`,每个节点产出一条 `VerifyResult`:`{ uriHash, ok, latencyMs?, err? }`。
 4. **上报**:`postVerifyResults(settings, results)` → `POST /free/verify`。
 
 ## `POST /free/verify` 契约
@@ -99,3 +100,67 @@ hex(SHA - 256(UTF - 8(uri))); // 64 位小写十六进制
 `vmess`(base64 JSON,ws / grpc)、`ss`(SIP002 `base64(method:password)@host:port` 和老写法整段 base64)。
 端口不在 1..65535、缺 uuid/密码、reality 缺 `pbk`、base64/JSON 解不开 → 返回 `null`(计入 `skipped`)。
 往返一致性(`toShareUri` → `parseShareUri` 关键字段相同)由单测钉住。
+
+## 探针命令(Issue #56)
+
+实现:`src-tauri/src/cmd/probe.rs`(纯函数单测在同文件 `#[cfg(test)]`);前端封装在 `src/services/free-verify.ts`
+(`probeVerifyProxies` / `probeStop` / `probeRunning` / `verifyWithProbe`)。移植自 owner 09-09 `feat/free-pool-verify`
+的 04d24e4,改成一个命令跑完一整轮。
+
+### 隔离:不碰用户主内核
+
+- 另起一个 mihomo 子进程,用和主内核同一个 sidecar(`verge.clash_core`,只读),参数只有 `-d <probe 目录> -f <probe.yaml>`。
+- 工作目录 `<app_home>/probe`,每轮开始前和结束后整个删除;配置文件在 unix 上权限 0600(含 secret)。
+- 探针配置:`mixed-port: 0`、`allow-lan: false`、无 `tun`/`dns`/`external-ui`/其它监听端口、
+  `profile.store-selected/store-fake-ip: false`、`proxy-groups: []`、`rules: [MATCH,DIRECT]`。
+- 对外唯一入口是 `external-controller: 127.0.0.1:<空闲端口>`,带 32 位随机 `secret`。端口由系统分配(绑 `127.0.0.1:0` 后释放)。
+- 主内核的启动流程、配置生成、IPC 通道一行不改。应用退出(`RunEvent::Exit`)时兜底杀掉探针。
+
+### `probe_verify_proxies`
+
+```ts
+invoke<ProbeDelayResult[]>('probe_verify_proxies', {
+  proxies,   // ClashProxy[]:mihomo proxy 对象,1..=5000 个,name 非空且唯一,必须有 type
+  options,   // 可选 { testUrl?: string; timeoutMs?: number; concurrency?: number }
+})
+
+interface ProbeDelayResult {
+  name: string        // 入参里的节点名(免费池实测时是 checkName(uriHash))
+  ok: boolean
+  latencyMs?: number  // ok 时有
+  err?: string        // 不 ok 时有
+}
+```
+
+- 参数缺省与范围:`testUrl` 缺省 `http://cp.cloudflare.com/generate_204`(与 `delay.ts` 一致),只接受 http/https;
+  `timeoutMs` 缺省 5000,夹到 1000..=30000;`concurrency` 缺省 8,夹到 1..=32。
+- 流程:校验 → 写配置 → 起进程 → 轮询 `GET /version` 直到应答(最多 15 秒)→ 对每个节点
+  `GET /proxies/{name}/delay?url=<testUrl>&timeout=<timeoutMs>`(并发 `concurrency`)→ 杀进程、删目录。
+- 返回数组与入参**同序**,每个节点一条。
+- `err` 取值:`timeout`(408)、`unreachable`(503,或 200 但 delay 为 0)、`not_found`(404)、`bad_response`(200 但读不出 delay)、
+  `http_<status>`(其它状态)、`probe_request_failed: ...`(请求探针 controller 本身失败)。
+- 同一时刻只允许一轮。
+
+### `probe_stop` / `probe_running`
+
+- `probe_stop()` → `void`:取消正在跑的一轮(杀进程、删目录),正在等待的 `probe_verify_proxies` 返回 `PROBE_CANCELLED`。
+  **幂等**,没在跑也成功,可放在 `finally` 里。
+- `probe_running()` → `boolean`。
+
+### 错误
+
+命令失败时 reject 一个 `CommandFailure`:`{ code, detail }`(与其它命令同一形状)。`code`:
+
+| code                  | 含义                                                                |
+| --------------------- | ------------------------------------------------------------------- |
+| `PROBE_INVALID_INPUT` | `proxies` 为空 / 超过 5000 / 不是对象 / 缺 name 或 type / 重名;testUrl 不是 http(s) |
+| `PROBE_BUSY`          | 已有一轮在跑                                                        |
+| `PROBE_SETUP_FAILED`  | 找不到空闲端口、建不了目录、写不了配置                              |
+| `PROBE_SPAWN_FAILED`  | 找不到 sidecar 或进程起不来                                          |
+| `PROBE_NOT_READY`     | 进程起来后立即退出(配置被内核拒绝等),或 15 秒内 controller 不应答;`detail` 带探针最后 20 行输出 |
+| `PROBE_CANCELLED`     | 被 `probe_stop` 或应用退出取消;此时**不返回部分结果**(后面的失败不是真的"不通",不能上报) |
+
+### 权限
+
+`probe_*` 是应用自身命令(不是插件命令)。本仓库没有声明 app manifest,应用命令默认对主窗口开放,
+不需要在 `src-tauri/capabilities/` 加条目,`pnpm check:caps` 的必需列表不变。
