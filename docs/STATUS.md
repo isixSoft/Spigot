@@ -19,6 +19,7 @@
 | #29 | P-010 付费节点发布到池(Deno Push 页「发布到池」,POST /pools/{poolId}/publish) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37、PR 39 先合 |
 | #20 | 免费池页面(只读) | Claude | PR 已开;等 nodes-sub PR 37 上线后 owner 在 Windows 构建产物里截图验收 |
 | #30 | P-011 免费候选发布到 free-published(免费池页「发布到 free-published」,默认 append) | Claude | PR 已开,待审查;依赖 PR 32、PR 34、PR 36、PR 37、PR 39、PR 40 先合 |
+| #31 | P-012 池过滤规则编辑 + 发布预览计数(Deno Push 页「过滤规则」,PATCH /pools/{poolId}) | Claude | PR 已开,待审查;依赖 PR 32、36、37、39、40 先合;服务端 PATCH 在 nodes-sub PR 45 |
 
 ## 已知问题
 

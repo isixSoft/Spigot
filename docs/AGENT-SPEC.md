@@ -262,3 +262,50 @@ Issue #29。服务端以 nodes-sub `routes/pools.ts`(`parsePublishBody`、`poolS
   | `http` | 其它 HTTP 错误(含 500) |
   | `network` | 连不上 |
 - 原来的「推送选中」(`/push`)不变,两者互不影响。
+
+## P-012 — 池过滤规则编辑 + 发布预览计数(`PATCH /pools/{poolId}`)
+
+Issue #31。服务端以 nodes-sub `routes/pools.ts`、`pool_filter.ts`、`docs/POOL_MVP_SPEC.md` 4.2 节为准
+(分支 `claude/41-pool-filter-patch`,提交 `1e7448f`,nodes-sub PR 45 / Issue #41);本节只记客户端约定。
+
+- 位置:Deno Push 页,「订阅池」卡片和「发布到池」卡片之间的「过滤规则」卡片(`components/deno-push/pool-filter-editor.tsx`),
+  编辑池卡片里选中的池。池列表没拉到时不显示编辑框。
+- 编辑:两个多行文本框 `filterInclude` / `filterExclude`,**每行一条**。初始值取池列表(`GET /pools`)里该池的两个数组。
+  文本 → 规则:按换行拆分后走 `normalizeFilterRules`(每条 trim、丢空白行、保序、不去重),与服务端一致。
+- 保存:`PATCH <pushUrl 同源>/pools/{poolId}`(`poolFilterUrlOf`,`poolId` 用 `encodeURIComponent`),
+  带 `Authorization: Bearer <PUSH_KEY>`,走 `authedFetch`(B-2)。请求体总是**两个字段都给**、整体替换:
+  `{ "filterInclude": [...], "filterExclude": [...] }`(都为空 = 关闭该池过滤)。
+- 发请求前先在本地按服务端上限校验:每侧规范化后最多 100 条(`MAX_FILTER_RULES`),单条 trim 后最多 200 字符
+  (`MAX_FILTER_RULE_LENGTH`)。超限不发请求,直接提示。
+- 成功(200):`{ ok: true, pool: <池视图> }`,用返回的 `pool.filterInclude / filterExclude` 回填编辑框并刷新池列表。
+  返回体里没有这两个数组 → `bad_response`。
+- **保存失败不丢用户输入**:编辑框内容保持不变,只在卡片里显示错误。切换到别的池才会换成那个池的规则。
+  池列表刷新(例如发布后)时,编辑框里有未保存的修改就不覆盖。
+- 失败(`PoolFilterError.code`,界面按 code 选中英文文案):
+  | code | 条件 |
+  | --- | --- |
+  | `not_configured` | 推送地址或密钥没填(不发请求) |
+  | `invalid_pool` | poolId 为空(不发请求) |
+  | `invalid_rules` | 本地校验超过上限(不发请求) |
+  | `insecure` | 推送地址不是 https(本机 http 除外)或不是合法网址(不发请求) |
+  | `bad_request` | 400,附服务端 `error` |
+  | `unauthorized` | 401,密钥不对 |
+  | `pool_not_found` | 404 且返回 JSON 的 `error` 不是 `Not Found`(服务端 `pool_not_found`) |
+  | `outdated` | 返回 HTML、405,或 404 且 `error` 为 `Not Found` / 不是 JSON:服务端还没有 PATCH 接口(提示「服务端还没更新」) |
+  | `no_database` | 503,服务端没配 DATABASE_URL |
+  | `bad_response` | 200 但不是 JSON 或缺 `pool` 的两个规则数组 |
+  | `http` | 其它 HTTP 错误(含 500) |
+  | `network` | 连不上 |
+
+### 本地匹配与发布预览
+
+- `src/services/pool-filter.ts` 逐条移植 nodes-sub `pool_filter.ts`(提交 `1e7448f`)的语义:
+  - 匹配对象是**完整 URI**,不区分大小写;规则不含 `*` 时按子串匹配;含 `*` 时 `*` 匹配任意(含零个)字符,并整串匹配。
+  - 保留条件:(没有 include 规则 或 命中任一 include)且 不命中任一 exclude。两侧都为空 = 过滤关闭,全部保留。
+  - 测试用例从 nodes-sub `pool_filter_test.ts` 抄过来,注明出处与提交号。
+- 发布预览:对「发布到池」将要发送的节点(节点表里勾选且能转成分享链接的行,即 `toPublishNodes`),按服务端
+  `applyUrlFilterToPoolNodeInputs` 的口径计数:`uri` 去掉 `#` 后为空白的行不算被过滤(服务端计入 `skipped`)。
+  显示「会保留 N / 会被过滤 M」。
+  - 按**已保存**的规则(池列表里的值)算一份 —— 这是下一次发布时服务端会用的规则,`M` 应等于发布返回的 `filtered`。
+  - 编辑框有未保存修改时,再按编辑中的规则算一份,并标明「未保存」。
+- 预览只是本地估算,不发请求;过滤以服务端为准。

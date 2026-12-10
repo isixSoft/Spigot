@@ -194,6 +194,39 @@ export interface TranslationResources {
     }
     layout: {
       components: {
+        denoPushFilter: {
+          errors: {
+            bad_request: string
+            bad_response: string
+            http: string
+            insecure: string
+            invalid_pool: string
+            network: string
+            no_database: string
+            not_configured: string
+            outdated: string
+            pool_not_found: string
+            too_long: string
+            too_many: string
+            unauthorized: string
+          }
+          exclude: string
+          excludePlaceholder: string
+          hint: string
+          include: string
+          includePlaceholder: string
+          keptInput: string
+          noPool: string
+          preview: string
+          previewOff: string
+          revert: string
+          save: string
+          saved: string
+          savedRules: string
+          target: string
+          title: string
+          unsavedRules: string
+        }
         denoPushPools: {
           columns: {
             enabled: string
