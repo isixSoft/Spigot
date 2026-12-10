@@ -13,6 +13,7 @@
 
 | Issue | 内容 | 负责 | 状态 |
 | --- | --- | --- | --- |
+| #20 | 免费池页面(只读) | Claude | PR 已开;等 nodes-sub PR 37 上线后 owner 在 Windows 构建产物里截图验收 |
 | #26 | P-009a 多池列表与选择(Deno Push 页,只读) | Claude | PR 已开,待审查;依赖 PR 32 先合 |
 | #27 | B-2 带 PUSH_KEY 的请求只发到 HTTPS(本机 http 例外) | Claude | PR 已开,待审查;依赖 PR 32、PR 36 先合 |
 | #28 | P-009c 访问码换配置(设置页 /config 客户端) | Claude | PR 已开,待审查;依赖 PR 32、PR 36、PR 37 先合 |

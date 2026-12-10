@@ -298,6 +298,7 @@ export interface TranslationResources {
           tabs: {
             connections: string
             denoPush: string
+            freePool: string
             home: string
             logs: string
             profiles: string
@@ -342,6 +343,68 @@ export interface TranslationResources {
           quitCoreStopFailed: string
           restartCoreStopFailed: string
         }
+      }
+      freePool: {
+        allProtos: string
+        clearSelection: string
+        columns: {
+          lastSeen: string
+          name: string
+          proto: string
+          seenCount: string
+          server: string
+          source: string
+        }
+        copied: string
+        copyAll: string
+        copyFailed: string
+        copySelected: string
+        emptyList: string
+        errors: {
+          detail: string
+          http: string
+          network: string
+          noConfig: string
+          noStorage: string
+          notDeployed: string
+          unauthorized: string
+          unknown: string
+        }
+        filter: string
+        health: {
+          degraded: string
+          lastRun: string
+          lastRunNever: string
+          missing: string
+          never: string
+          ok: string
+          overdue: string
+          title: string
+        }
+        noName: string
+        poolUnavailable: string
+        readOnlyHint: string
+        refresh: string
+        round: {
+          empty: string
+          error: string
+          failed: string
+          kept: string
+          ok: string
+          parsed: string
+          result: string
+          source: string
+        }
+        selectAll: string
+        selected: string
+        statusUnavailable: string
+        summary: {
+          byProto: string
+          creds: string
+          listed: string
+          total: string
+        }
+        title: string
       }
     }
     logs: {

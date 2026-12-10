@@ -10,7 +10,8 @@
         "logs": "日 志",
         "unlock": "测 试",
         "settings": "设 置",
-        "denoPush": "Deno Push"
+        "denoPush": "Deno Push",
+        "freePool": "免费池"
       },
       "menu": {
         "reorderMode": "菜单排序模式",
@@ -147,6 +148,68 @@
     "errors": {
       "restartCoreStopFailed": "无法安全停止内核，已取消重启",
       "quitCoreStopFailed": "无法安全停止内核，已取消退出"
+    }
+  },
+  "freePool": {
+    "title": "免费池",
+    "refresh": "刷新",
+    "readOnlyHint": "只读查看订阅服务抓到的免费节点池。这里的节点没有经过实测。",
+    "health": {
+      "title": "抓取健康状态",
+      "ok": "抓取正常",
+      "degraded": "抓取有问题",
+      "overdue": "定时任务可能停了",
+      "never": "还没抓过",
+      "lastRun": "最近一轮:{{time}}({{hours}} 小时前)",
+      "lastRunNever": "还没有任何一轮抓取记录",
+      "missing": "已启用但最近一轮没出现的源:{{list}}"
+    },
+    "round": {
+      "source": "源",
+      "result": "结果",
+      "parsed": "解析",
+      "kept": "入库",
+      "error": "错误",
+      "ok": "成功",
+      "failed": "失败",
+      "empty": "最近一轮没有记录"
+    },
+    "summary": {
+      "total": "池子总数",
+      "creds": "不同凭据",
+      "byProto": "协议分布",
+      "listed": "列出 {{count}} 条(服务端每套凭据最多给 3 条)"
+    },
+    "columns": {
+      "name": "名称",
+      "proto": "协议",
+      "server": "服务器:端口",
+      "source": "来源",
+      "seenCount": "出现次数",
+      "lastSeen": "最近出现"
+    },
+    "noName": "(没有名字)",
+    "filter": "搜索名称 / 服务器 / 来源",
+    "allProtos": "全部协议",
+    "selected": "已选 {{count}} 条",
+    "selectAll": "全选当前列表",
+    "clearSelection": "清空选择",
+    "copyAll": "复制全部链接",
+    "copySelected": "复制选中链接",
+    "copied": "已复制 {{count}} 条分享链接",
+    "copyFailed": "复制失败:{{error}}",
+    "emptyList": "池子是空的",
+    "statusUnavailable": "拿不到抓取状态",
+    "poolUnavailable": "拿不到节点列表",
+    "errors": {
+      "noConfig": "还没配推送地址和 PUSH_KEY。去「设置 → Deno Push」里填。",
+      "unauthorized": "服务器拒绝了密钥(401)。检查「设置 → Deno Push」里的 PUSH_KEY 跟服务端是否一致。",
+      "notDeployed": "服务端还没有这个接口(返回 404 或一段网页)。先把订阅服务更新到新版本。",
+      "noStorage": "服务端没给免费池配存储(没配 DATABASE_URL)。",
+      "network": "连不上服务器。检查网络和推送地址。",
+      "http": "服务器返回了错误。",
+      "unknown": "出了意外的错误。",
+      "detail": "详情:{{detail}}"
     }
   }
 }
