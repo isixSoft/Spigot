@@ -3,7 +3,7 @@
 > 这一页回答"现在做到哪了"。任务明细以 GitHub Issues 为准,这里只记结论。
 > 规则(见 AGENTS.md):一个 Issue 完成、且改变了下面的内容时,在同一个 PR 里更新对应的行。
 
-最后更新:2026-12-10
+最后更新:2026-12-12
 
 ## 当前目标
 
@@ -15,14 +15,19 @@
 | --- | --- | --- | --- |
 | #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试(mock /push、/switch) | Claude | PR 52 已开,待 owner 合并 |
 | #50 | AGENT-SPEC M2 T5:合成节点列表 fixture + 离线解析 | Claude | PR 51 已开,先合 PR 52 |
-| #53 | 本页跟上实际状态 | Claude | 本 PR,先合 PR 52、51 |
+| #53 / #61 | 本页跟上实际状态;发布清单勾上已合并项 | Claude | 本 PR,先合 PR 52、51 |
+| #55 | V-1 免费池实测纯逻辑(反解析、uriHash、/free/verify 上报) | Claude | PR 58 已开;属下一版范围,建议 v1.0.2 打 tag 后再合 |
+| #56 | V-2 免费池实测 Rust 独立探针命令 | Claude | PR 59 已开,先合 PR 58;同上 |
+| #57 | V-3 免费池页「实测一轮」 | Claude | PR 60 已开,先合 PR 59;同上 |
 
 ## 等 owner
 
 - #20 免费池页面:代码已合(PR 34);等 nodes-sub PR 37(`/free/status`)上线后,在 Windows 构建产物里截图验收。
 - AGENT-SPEC BUG-M2-001:`scripts/` 下加节点源地址配置;加好之前 M2 不算 done,T6 在线探测不做。
 - AGENT-SPEC T7:真机 Deno 冒烟。
-- 「开启 auto-merge」工作流缺 github-token,每个 PR 都失败(不是必需检查)。
+- 自动合并没生效,两处都要 owner 开:仓库 secret `BOT_TOKEN` 没配(「开启 auto-merge」「更新落后的 PR」都失败,见 docs/GITHUB-SETUP.md 第 3 步);仓库设置 Allow auto-merge 是关的。
+- v1.0.2 手工验收(见 RELEASE-v1.0.2.md 的 **[你]** 项):Windows 便携版冒烟(#18)、免费池页截图(#20)。
+- #23(agent-review 加超时)已过时:agent-review 在 #45 已去掉,可以关闭。
 
 ## 最近完成(已合并到 main)
 
