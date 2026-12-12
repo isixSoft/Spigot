@@ -40,7 +40,7 @@ Related history (not a queue): root `MODIFICATIONS.md`.
 - **Found**: 2026-10-26
 - **Expected**: A config under `scripts/` (e.g. `scripts/node-sources.json` or similar) listing GitHub pages / raw / gist URLs to fetch for node tests.
 - **Actual**: No such file. `scripts/` only has build/portable/i18n/updater helpers. No `filename:sources*`, no `raw.githubusercontent` references in app code except the **GeoIP CSV** hardcode in `deno-push.ts` (`sapics/ip-location-db`), which is **not** the node-list source list.
-- **Also missing**: `src/services/fixtures/github-nodes/` (SPEC placeholder; not created yet).
+- **Also missing**: `src/services/fixtures/github-nodes/` (SPEC placeholder; not created yet). *Update 2026-12-10 (Issue #50): directory now exists with synthetic fixtures only; the scripts/ config is still missing, so this bug stays open.*
 - **Owner action**: add the config (and optionally seed fixtures).
 - **Agent action until fixed**: M2 offline work may use **synthetic** fixtures only; **do not** invent public scrape URLs. T6 (`SPIGOT_NET=1`) stays blocked until BUG-M2-001 is closed or owner pastes URLs into the config.
 
@@ -111,14 +111,14 @@ Automated tests for **nodes (or node lists) that can be fetched from GitHub** �
 #### M2.1 Fixtures / config
 
 - [ ] **BUG-M2-001 closed**: `scripts/` contains the owner’s source URL config (format owner chooses; document path in this SPEC when added).
-- [ ] At least one fixture under `src/services/fixtures/github-nodes/` (synthetic allowed while bug open).
-- [ ] Parser helper: split lines, ignore comments/empties, collect supported schemes.
+- [x] At least one fixture under `src/services/fixtures/github-nodes/` (synthetic allowed while bug open). — `synthetic-list.txt` + base64 body `synthetic-list.b64.txt` (Issue #50).
+- [x] Parser helper: split lines, ignore comments/empties, collect supported schemes. — `parseNodeList` in `src/services/node-list.ts` (reuses `SUPPORTED` from `deno-push.ts`; also decodes a whole-body base64 subscription).
 
 #### M2.2 Offline tests (required for M2 done)
 
-- [ ] Fixture parses to a non-zero list of URIs.
-- [ ] `nameOfUri` on fixture lines does not throw; empty fragment → `''`.
-- [ ] `pickForPush` with synthetic `cc`/`delay` yields deterministic counts.
+- [x] Fixture parses to a non-zero list of URIs.
+- [x] `nameOfUri` on fixture lines does not throw; empty fragment → `''`.
+- [x] `pickForPush` with synthetic `cc`/`delay` yields deterministic counts. — all three in `src/services/node-list.test.ts` (Issue #50).
 
 #### M2.3 Online probe (optional; blocked on BUG-M2-001)
 
