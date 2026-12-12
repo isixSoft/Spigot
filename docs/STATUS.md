@@ -13,9 +13,7 @@
 
 | Issue | 内容 | 负责 | 状态 |
 | --- | --- | --- | --- |
-| #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试(mock /push、/switch) | Claude | PR 52 已开,待 owner 合并 |
-| #50 | AGENT-SPEC M2 T5:合成节点列表 fixture + 离线解析 | Claude | PR 51 已开,先合 PR 52 |
-| #53 / #61 | 本页跟上实际状态;发布清单勾上已合并项 | Claude | 本 PR,先合 PR 52、51 |
+| #53 / #61 | 本页跟上实际状态;发布清单勾上已合并项 | Claude | 本 PR |
 | #55 | V-1 免费池实测纯逻辑(反解析、uriHash、/free/verify 上报) | Claude | PR 58 已开;属下一版范围,建议 v1.0.2 打 tag 后再合 |
 | #56 | V-2 免费池实测 Rust 独立探针命令 | Claude | PR 59 已开,先合 PR 58;同上 |
 | #57 | V-3 免费池页「实测一轮」 | Claude | PR 60 已开,先合 PR 59;同上 |
@@ -33,6 +31,8 @@
 
 | Issue | 内容 | PR |
 | --- | --- | --- |
+| #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试 | 52 |
+| #50 | AGENT-SPEC M2 T5:合成节点列表 fixture + 离线解析 | 51 |
 | #26 | P-009a 多池列表与选择(只读) | 36 |
 | #27 | B-2 带 PUSH_KEY 的请求只发到 HTTPS | 37 |
 | #28 | P-009c 访问码换配置(/config 客户端) | 39 |
