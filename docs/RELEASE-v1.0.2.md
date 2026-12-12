@@ -22,8 +22,8 @@
 - [x] main 上 10-27 起的编译错误消失(E0583 commands 模块) — #18(PR #15)
 - [x] 本地 `cargo check --workspace`、`cargo fmt --check` 通过 ✅ 已在 Linux 跑过 — #18(PR #15)
 - [x] **CI 四个平台构建全部为绿**(Windows x64 / macOS ARM / macOS Intel / Linux),不只是 Windows — #18(PR #15,构建 run 48298901769)
-- [ ] 前端 `tsc --noEmit`、`vitest`、`eslint` 通过 — #25(PR #32)
-- [ ] 删除不再使用的 `crates/clash-verge-*` 目录(单独 PR,构建仍为绿) — #19(PR #33)
+- [x] 前端 `tsc --noEmit`、`vitest`、`eslint` 通过 — #25(PR #32)
+- [x] 删除不再使用的 `crates/clash-verge-*` 目录(单独 PR,构建仍为绿) — #19(PR #33) ✅ main ea46f28 四平台构建为绿
 - [ ] **[你]** 下载 CI 产出的 Windows 便携版,能启动、能正常代理、Deno Push 页能拉回服务器节点 — #18
 
 ## 步骤 3 — nodes-sub:`GET /free/status` + 后台抓取健康横幅
@@ -37,23 +37,23 @@
 - [ ] CI 绿 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)
 - [ ] 后台免费池页顶部显示状态横幅 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)
 - [ ] **[你]** 部署后 `curl -H "Authorization: Bearer <PUSH_KEY>" https://<你的域名>/free/status` 返回真实数据,lastRunAt 在最近 6 小时内;贴输出(可打码) — isixSoft/nodes-sub#30
-- [ ] 订阅合并为 0 条(空池)时回退到 KV 并记日志 — isixSoft/nodes-sub#31(PR isixSoft/nodes-sub#38)(清单原文没有这一条:owner 12-09 决定纳入阶段 A)
+- [x] 订阅合并为 0 条(空池)时回退到 KV 并记日志 — isixSoft/nodes-sub#31(PR isixSoft/nodes-sub#38)(清单原文没有这一条:owner 12-09 决定纳入阶段 A) ✅ 12-10 01:56 已合并,线上订阅恢复(见 isixSoft/nodes-sub#53)
 
 ## 步骤 4 — Spigot:免费池页面
-- [ ] 左侧导航新增"免费池"页(排在 Deno Push 之后),中英文标签 — #20(PR #34)
-- [ ] 页面顶部:抓取健康状态(颜色 + 一句话 + 最近一轮各源结果)、池子总数和协议分布 — #20(PR #34)
-- [ ] 节点列表:名称、协议、服务器:端口、来源、出现次数、最近出现时间;大列表不卡(虚拟化或分页) — #20(PR #34)
-- [ ] 复制全部 / 复制选中的分享链接 — #20(PR #34)
-- [ ] 错误要说人话:没配密钥、密钥错(401)、服务端没更新(404 / 返回 HTML)、网络失败 — #20(PR #34)
-- [ ] 单测:地址推导、鉴权头、limit 夹取、401、HTML 回落、标签映射(6 个) ✅ 本地已写已过 — #20(PR #34)
-- [ ] `tsc` / `eslint` / `vitest` 全过;CI 四平台构建绿 — #20(PR #34)
+- [x] 左侧导航新增"免费池"页(排在 Deno Push 之后),中英文标签 — #20(PR #34)
+- [x] 页面顶部:抓取健康状态(颜色 + 一句话 + 最近一轮各源结果)、池子总数和协议分布 — #20(PR #34)
+- [x] 节点列表:名称、协议、服务器:端口、来源、出现次数、最近出现时间;大列表不卡(虚拟化或分页) — #20(PR #34)
+- [x] 复制全部 / 复制选中的分享链接 — #20(PR #34)
+- [x] 错误要说人话:没配密钥、密钥错(401)、服务端没更新(404 / 返回 HTML)、网络失败 — #20(PR #34)
+- [x] 单测:地址推导、鉴权头、limit 夹取、401、HTML 回落、标签映射(6 个) ✅ 本地已写已过 — #20(PR #34)
+- [x] `tsc` / `eslint` / `vitest` 全过;CI 四平台构建绿 — #20(PR #34) ✅ main ea46f28 四平台构建为绿
 - [ ] **[你]** 在 Windows 构建产物里打开免费池页,看到真实的健康状态和节点列表;截图 — #20
 
 ## 步骤 5 — 文档
 - [ ] nodes-sub README:新增 `/free/status`;Spigot 链接改成 isixSoft — isixSoft/nodes-sub#30(`/free/status` 一节,PR isixSoft/nodes-sub#37)、isixSoft/nodes-sub#34(Spigot 链接)
-- [ ] Spigot MODIFICATIONS.md:记录免费池页面、crate 改名后的"同步上游"做法 — #22
-- [ ] 代码里引用但缺失的文档:`POOL_MVP_SPEC`、`CONFIG_AUTH_CODE.md` —— 你有原稿就放原稿;没有就从代码反推一份并标注"由代码反推",或把引用改成指向实际代码 — isixSoft/nodes-sub#32(`POOL_MVP_SPEC`,PR isixSoft/nodes-sub#36)、isixSoft/nodes-sub#33(`CONFIG_AUTH_CODE.md`,PR isixSoft/nodes-sub#35)
-- [ ] 本清单提交为 Spigot `docs/RELEASE-v1.0.2.md`,勾选状态随 PR 更新 — #21
+- [x] Spigot MODIFICATIONS.md:记录免费池页面、crate 改名后的"同步上游"做法 — #22
+- [ ] 代码里引用但缺失的文档:`POOL_MVP_SPEC`、`CONFIG_AUTH_CODE.md` —— 你有原稿就放原稿;没有就从代码反推一份并标注"由代码反推",或把引用改成指向实际代码 — isixSoft/nodes-sub#32(`POOL_MVP_SPEC`,PR isixSoft/nodes-sub#36)、isixSoft/nodes-sub#33(`CONFIG_AUTH_CODE.md`,PR isixSoft/nodes-sub#35)(`POOL_MVP_SPEC` 已合;`CONFIG_AUTH_CODE.md` 的 PR isixSoft/nodes-sub#35 未合,所以本项未勾)
+- [x] 本清单提交为 Spigot `docs/RELEASE-v1.0.2.md`,勾选状态随 PR 更新 — #21
 
 ## 步骤 6 — 发布 [你]
 - [ ] 以上全部打勾后,你决定打 `v1.0.2` tag 或手动触发构建并勾选发布 — owner 决定,无对应 Issue
