@@ -60,21 +60,21 @@ Prove and lock the **write path** (client → Deno `/push`) and the **read path*
 | Read pool | `fetchRemotePool` → `GET` same origin as push | **`GET /push`** (locked) |
 | Read switch | switch UI → `switchUrlOf(pushUrl)` | `/switch` |
 
-Pure helpers already unit-tested: `pickForPush`, `switchUrlOf`, `nameOfUri`, GeoIP, `toShareUri`, etc. **Missing: contract tests against a mocked HTTP boundary for both directions.**
+Pure helpers already unit-tested: `pickForPush`, `switchUrlOf`, `nameOfUri`, GeoIP, `toShareUri`, etc. Contract tests against a mocked HTTP boundary for both directions (T1–T4): `src/services/deno-push-contract.test.ts` (Issue #49; mock server mirrors nodes-sub `routes/push.ts`, `routes/switch.ts`, `push_pool.ts` `legacyRawToLines` as of 2026-12-10).
 
 ### Acceptance
 
 #### M1.1 Write path (client → server)
 
-- [ ] Given a **mock** HTTP server that accepts `POST` with the project’s auth header/body shape, `pushRows` sends the expected payload and treats 2xx as success.
-- [ ] Non-2xx and network failure surface a **structured** error (no silent empty success).
-- [ ] `minKeep` / empty selection: client **refuses** to push when below threshold (existing product rule); test locks that behaviour.
+- [x] Given a **mock** HTTP server that accepts `POST` with the project’s auth header/body shape, `pushRows` sends the expected payload and treats 2xx as success.
+- [x] Non-2xx and network failure surface a **structured** error (no silent empty success).
+- [x] `minKeep` / empty selection: client **refuses** to push when below threshold (existing product rule); test locks that behaviour.
 
 #### M1.2 Read path (server → client)
 
-- [ ] `fetchRemotePool` parses a fixture body that matches the server’s list format (including `#OFF# ` disabled prefix if still in protocol).
-- [ ] Round-trip invariant test: **push fixture set → fetch pool → names/URIs contain the pushed set** (mock server implementing both POST and GET on `/push`).
-- [ ] Switch request URL/method contract against mock (builds on existing `switchUrlOf` unit tests).
+- [x] `fetchRemotePool` parses a fixture body that matches the server’s list format (including `#OFF# ` disabled prefix if still in protocol).
+- [x] Round-trip invariant test: **push fixture set → fetch pool → names/URIs contain the pushed set** (mock server implementing both POST and GET on `/push`).
+- [x] Switch request URL/method contract against mock (builds on existing `switchUrlOf` unit tests).
 
 #### M1.3 Definition of done for M1
 
