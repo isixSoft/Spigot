@@ -33,9 +33,9 @@
 - 判定:超过 7 小时没有新一轮 = overdue(cron 每 6 小时);最近一轮任一源失败或入库 0 = degraded
 - 不返回任何节点 URI
 验收:
-- [ ] 纯函数判定 6 个单测 + 路由 3 个单测(401 / 405 / 503) ✅ 本地已写已过 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)
-- [ ] CI 绿 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)
-- [ ] 后台免费池页顶部显示状态横幅 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)
+- [x] 纯函数判定 6 个单测 + 路由 3 个单测(401 / 405 / 503) ✅ 本地已写已过 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)✅ 12-12 已合并(nodes-sub main 084a5a6)
+- [x] CI 绿 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)✅ 084a5a6 的 check 为 success
+- [x] 后台免费池页顶部显示状态横幅 — isixSoft/nodes-sub#30(PR isixSoft/nodes-sub#37)✅ 单测 `free/health_test.ts`「后台横幅」覆盖;12-12 已部署(线上页面未亲眼看过)
 - [ ] **[你]** 部署后 `curl -H "Authorization: Bearer <PUSH_KEY>" https://<你的域名>/free/status` 返回真实数据,lastRunAt 在最近 6 小时内;贴输出(可打码) — isixSoft/nodes-sub#30
 - [x] 订阅合并为 0 条(空池)时回退到 KV 并记日志 — isixSoft/nodes-sub#31(PR isixSoft/nodes-sub#38)(清单原文没有这一条:owner 12-09 决定纳入阶段 A) ✅ 12-10 01:56 已合并,线上订阅恢复(见 isixSoft/nodes-sub#53)
 
@@ -50,9 +50,9 @@
 - [ ] **[你]** 在 Windows 构建产物里打开免费池页,看到真实的健康状态和节点列表;截图 — #20
 
 ## 步骤 5 — 文档
-- [ ] nodes-sub README:新增 `/free/status`;Spigot 链接改成 isixSoft — isixSoft/nodes-sub#30(`/free/status` 一节,PR isixSoft/nodes-sub#37)、isixSoft/nodes-sub#34(Spigot 链接)
+- [x] nodes-sub README:新增 `/free/status`;Spigot 链接改成 isixSoft — isixSoft/nodes-sub#30(`/free/status` 一节,PR isixSoft/nodes-sub#37)、isixSoft/nodes-sub#34(Spigot 链接,PR isixSoft/nodes-sub#46)✅ 两处都已在 nodes-sub main(12-12)
 - [x] Spigot MODIFICATIONS.md:记录免费池页面、crate 改名后的"同步上游"做法 — #22
-- [ ] 代码里引用但缺失的文档:`POOL_MVP_SPEC`、`CONFIG_AUTH_CODE.md` —— 你有原稿就放原稿;没有就从代码反推一份并标注"由代码反推",或把引用改成指向实际代码 — isixSoft/nodes-sub#32(`POOL_MVP_SPEC`,PR isixSoft/nodes-sub#36)、isixSoft/nodes-sub#33(`CONFIG_AUTH_CODE.md`,PR isixSoft/nodes-sub#35)(`POOL_MVP_SPEC` 已合;`CONFIG_AUTH_CODE.md` 的 PR isixSoft/nodes-sub#35 未合,所以本项未勾)
+- [x] 代码里引用但缺失的文档:`POOL_MVP_SPEC`、`CONFIG_AUTH_CODE.md` —— 你有原稿就放原稿;没有就从代码反推一份并标注"由代码反推",或把引用改成指向实际代码 — isixSoft/nodes-sub#32(`POOL_MVP_SPEC`,PR isixSoft/nodes-sub#36)、isixSoft/nodes-sub#33(`CONFIG_AUTH_CODE.md`,PR isixSoft/nodes-sub#35)(两份都已合并:PR isixSoft/nodes-sub#36 12-10、PR isixSoft/nodes-sub#35 12-12 93c2976)
 - [x] 本清单提交为 Spigot `docs/RELEASE-v1.0.2.md`,勾选状态随 PR 更新 — #21
 
 ## 步骤 6 — 发布 [你]
