@@ -13,7 +13,7 @@
 
 | Issue | 内容 | 负责 | 状态 |
 | --- | --- | --- | --- |
-| #62 | 发布清单和本页跟上 nodes-sub 12-12 的合并 | Claude | 本 PR |
+| #64 | 本地假 nodes-sub(`pnpm fake:nodes-sub`),开发和测试不依赖线上,见 docs/FAKE_NODES_SUB.md | Claude | 本 PR |
 | #55 | V-1 免费池实测纯逻辑(反解析、uriHash、/free/verify 上报) | Claude | PR 58 已开;属下一版范围,建议 v1.0.2 打 tag 后再合 |
 | #56 | V-2 免费池实测 Rust 独立探针命令 | Claude | PR 59 已开,先合 PR 58;同上 |
 | #57 | V-3 免费池页「实测一轮」 | Claude | PR 60 已开,先合 PR 59;同上 |
@@ -32,6 +32,7 @@
 
 | Issue | 内容 | PR |
 | --- | --- | --- |
+| #62 | 发布清单和本页跟上 nodes-sub 12-12 的合并 | 63 |
 | #53 / #61 | 本页跟上实际状态;发布清单勾上已合并项 | 54 |
 | #49 | AGENT-SPEC M1 T1–T4:Deno 读写离线契约测试 | 52 |
 | #50 | AGENT-SPEC M2 T5:合成节点列表 fixture + 离线解析 | 51 |

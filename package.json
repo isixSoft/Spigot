@@ -36,6 +36,7 @@
     "i18n:types": "node scripts/generate-i18n-keys.mjs",
     "typecheck": "tsc --noEmit",
     "check:caps": "node scripts/check-capabilities.mjs",
+    "fake:nodes-sub": "node scripts/fake-nodes-sub.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "knip:check": "knip",
