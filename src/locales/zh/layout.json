@@ -218,6 +218,52 @@
       "button": "发布选中 {{count}}",
       "hint": "把下面列表里勾选的节点(含被搜索 / 协议筛选隐藏的)发布到 free-published 池。追加只新增;替换会用这批节点整体换掉池里现有的节点(发布前会再确认一次)。服务端会过滤并去重。发布不会改变本页列表。",
       "confirmReplace": "用这次选中的 {{count}} 条节点整体替换池「{{id}}」里现有的全部节点?\n订阅里的免费节点会随之变化。"
+    },
+    "verify": {
+      "title": "实测一轮",
+      "hint": "拉一批免费节点,用另起的探针内核逐个测延迟,结果上报服务端当挑选依据。探针是独立进程,不碰你正在用的配置。测出「通」不等于可以直接用。",
+      "limit": "这一轮测",
+      "limitOption": "{{count}} 条",
+      "start": "开始实测",
+      "cancel": "取消",
+      "phases": {
+        "fetching": "正在拉取免费池…",
+        "probing": "探针正在测 {{count}} 个节点…",
+        "reporting": "正在上报结果…"
+      },
+      "cancelled": "这一轮已取消,没有上报任何结果。",
+      "emptyPool": "免费池是空的,没有可测的节点。",
+      "result": "拉到 {{total}} 条,测了 {{parsed}} 条(另有 {{skipped}} 条解析不了,没测):{{ok}} 条通,{{failed}} 条不通。",
+      "median": "通的节点中位延迟 {{ms}} ms。",
+      "medianNone": "通的节点没有返回延迟。",
+      "server": "服务端第 {{rounds}} 轮:存下 {{saved}} 条,跳过 {{skipped}} 条(库里已没有这些节点)。",
+      "stage": {
+        "fetch": "拉取免费池失败",
+        "probe": "探针测试失败",
+        "report": "上报结果失败"
+      },
+      "errors": {
+        "unknown": "出了意外的错误。",
+        "probe": {
+          "PROBE_INVALID_INPUT": "送去测的节点不合法(为空、太多、或重名)。",
+          "PROBE_BUSY": "已有一轮实测在跑,等它结束再试。",
+          "PROBE_SETUP_FAILED": "探针准备失败(找不到空闲端口或写不了临时配置)。",
+          "PROBE_SPAWN_FAILED": "探针内核起不来(找不到内核程序)。",
+          "PROBE_NOT_READY": "探针内核没有正常启动(配置被拒绝或超时)。",
+          "PROBE_CANCELLED": "探针被取消了。",
+          "unknown": "探针出了意外的错误。"
+        },
+        "report": {
+          "noConfig": "还没配推送地址和 PUSH_KEY。去「设置 → Deno Push」里填。",
+          "insecure": "推送地址必须是 https://(本机调试可用 http://localhost),没有发请求。",
+          "network": "连不上服务器,结果没有上报。检查网络和推送地址。",
+          "unauthorized": "服务器拒绝了密钥(401)。检查 PUSH_KEY 跟服务端是否一致。",
+          "badRequest": "服务端拒绝了上报内容(400)。",
+          "noStorage": "服务端没给免费池配存储(没配 DATABASE_URL)。",
+          "notDeployed": "服务端还没有 /free/verify 接口。先把订阅服务更新到新版本。",
+          "http": "服务器返回了错误。"
+        }
+      }
     }
   }
 }
